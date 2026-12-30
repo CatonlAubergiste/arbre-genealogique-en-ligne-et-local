@@ -1,0 +1,6 @@
+# Ne jamais mettre en ligne les données familiales
+*.json
+*.ged
+*.csv
+*.pdf
+*consultation*.html

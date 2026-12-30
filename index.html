@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Arbre de famille</title>
+<meta name="claude:search" content="Outil de généalogie en français pour construire un arbre familial : personnes, dates, photo, description, cousins, oncles et remariages. On alterne entre un tableau de style tableur et une carte mentale à cases colorées, repliables et déplaçables. Impression PDF sur plusieurs feuilles A4 à assembler, exports CSV, GEDCOM et HTML. Interface verte et blanche, utilisable au doigt sur tablette.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<meta name="theme-color" content="#17402f">
+<style>
+:root{color-scheme:light dark;--fond:light-dark(#ffffff,#0f1a14);--encre:light-dark(#13241b,#e6efe9);--doux:light-dark(#4c5b52,#a9bab0);--trait:light-dark(#cdd8d1,#2f4237);--creux:light-dark(#eef4ef,#18271f);--vert:#17402f;--vif:light-dark(#c8432b,#ff8a70);--lien:light-dark(#17603f,#8fd6ae)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.4 Calibri,Carlito,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:40px;padding:6px 14px;border:1px solid var(--trait);border-radius:6px;background:var(--fond)}
+button:hover{background:var(--creux)}button:disabled{opacity:.4;cursor:default}
+button.fort{background:var(--vert);color:#fff;border-color:var(--vert)}button.fort:hover{background:#23583f}button.danger{color:var(--vif)}
+:focus-visible{outline:3px solid #e8a33d;outline-offset:1px}
+input:not([type=checkbox],[type=radio],[type=range]),select,textarea{width:100%;min-height:42px;padding:7px 10px;border:1px solid var(--trait);border-radius:6px;background:var(--fond)}
+textarea{min-height:104px;resize:vertical;line-height:1.35}
+h2{font-size:21px;line-height:1.15;margin:0}h3{font-size:16px;margin:18px 0 6px}p{margin:0 0 10px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--vert);color:#fff;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;flex:none;--claude-color:#fff}
+header #titre{width:auto;flex:1 1 170px;max-width:340px;background:none;border-color:transparent;font-size:23px;font-weight:700;padding:2px 6px;color:#fff}
+header #titre:hover{border-color:#ffffff55}
+header button{background:none;color:#fff;border-color:#ffffff66}header button:hover{background:#ffffff22}
+.duo{display:flex}.duo button{border-radius:0}.duo button:first-child{border-radius:6px 0 0 6px}.duo button:last-child{border-radius:0 6px 6px 0;border-left:0}.duo [aria-pressed=true]{background:#fff;color:#17402f;font-weight:700}
+#rech{position:relative;flex:1 1 150px;max-width:240px}#q{background:#ffffff1f;border-color:#ffffff55;color:#fff}#q::placeholder{color:#d5e4db}
+#etat{font-size:14px;color:#d5e4db;flex:none}
+.liste{position:absolute;z-index:30;left:0;right:0;top:100%;background:var(--fond);color:var(--encre);border:1px solid var(--trait);border-radius:6px;max-height:50vh;overflow:auto;box-shadow:0 8px 24px #0004;min-width:220px}
+.liste button,.choix button{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--trait);background:none;color:inherit;min-height:44px}.liste button:hover{background:var(--creux)}
+.liste small,.choix small{color:var(--doux);margin-left:6px;font-size:14px}
+.pop{position:relative}.pop .liste{left:auto;right:0;width:290px}
+#bandeau{background:#fff0a3;color:#13241b;padding:7px 14px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;flex:none}#bandeau span{flex:1 1 240px}#bandeau button{background:#fff;color:#13241b;border-color:#8a7a2c}#bandeau button.fort{background:#17402f;color:#fff}
+</style>
+<header>
+  <input id="titre" aria-label="Titre de l’arbre" autocomplete="off">
+  <div class="duo" role="group" aria-label="Affichage"><button id="vArbre" aria-pressed="true">Arbre</button><button id="vTab" aria-pressed="false">Tableau</button></div>
+  <div id="rech"><input id="q" type="search" placeholder="Chercher quelqu’un" aria-label="Chercher quelqu’un" autocomplete="off"><div id="qr" class="liste" hidden></div></div>
+  <button id="annuler" class="edit" title="Annuler (Ctrl+Z)">Annuler</button><button id="refaire" class="edit" title="Rétablir (Ctrl+Y)">Rétablir</button>
+  <button id="imprimer">Imprimer</button>
+  <div class="pop"><button id="fichier" aria-expanded="false">Fichier</button><div id="menu" class="liste" hidden></div></div>
+  <span id="etat" role="status"></span>
+  <claude-share hidden><button>Partager</button></claude-share>
+</header>
+<div id="bandeau" hidden><span><b>Famille fictive, pour essayer.</b> Rien n’est enregistré tant que vous n’avez pas commencé votre arbre.</span><button id="commence" class="fort">Commencer mon arbre</button><button id="bImport">Ouvrir une sauvegarde locale</button></div>
+
+<style>
+main{flex:1;display:flex;position:relative;overflow:hidden}
+#scene{flex:1;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(var(--trait) 1px,transparent 1.2px) 0 0/26px 26px}
+#toile{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;font-family:Calibri,Carlito,sans-serif;cursor:grab}
+#toile.tire{cursor:grabbing}#toile .c{cursor:pointer}#toile .sel>rect:first-child{stroke:#e0742c;stroke-width:3.5}#toile .centre>rect:first-child{stroke-width:3}
+#toile .b{cursor:pointer}#toile .b text{font-weight:700}#toile .b .f{fill:var(--fond)}#toile .et{paint-order:stroke;stroke:var(--fond);stroke-width:4px;font-weight:700;font-size:13px}
+#outils{position:absolute;left:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;right:10px;pointer-events:none;align-items:center}#outils>*{pointer-events:auto;box-shadow:0 1px 4px #0002}#outils select{width:auto}
+#outils label{background:var(--fond);border:1px solid var(--trait);border-radius:6px;min-height:42px;padding:0 12px;display:flex;align-items:center;gap:7px}
+#outils .z{width:42px;padding:0;font-size:20px}
+input[type=checkbox],input[type=radio]{width:19px;height:19px;accent-color:#17603f;flex:none}
+</style>
+<main>
+  <section id="scene" aria-label="Arbre">
+    <svg id="toile"><g id="vue"><g id="gl"></g><g id="gc"></g><g id="gb"></g></g></svg>
+    <div id="outils"><button class="z" id="zm" aria-label="Réduire">−</button><button class="z" id="zp" aria-label="Agrandir">+</button><button id="ajuste">Tout voir</button>
+      <select id="mode" aria-label="Taille des cases"><option value="simple">Cases simples</option><option value="detail">Cases détaillées</option></select>
+      <select id="filtre" aria-label="Personnes affichées"><option value="tout">Toute la famille</option><option value="asc">Ascendance directe</option><option value="desc">Descendance</option></select>
+      <label class="edit"><input type="checkbox" id="groupe">Déplacer avec la descendance</label><button id="replace" class="edit">Replacer automatiquement</button></div>
+  </section>
+<style>
+#tableau{flex:1;overflow:auto;padding-bottom:70px}
+#tableau table{border-collapse:separate;border-spacing:0;min-width:1640px;width:100%;font-size:15px}
+#tableau th{position:sticky;top:0;z-index:3;background:var(--creux);text-align:left;padding:0;border-bottom:2px solid var(--lien);border-right:1px solid var(--trait)}#tableau th button{border:0;background:none;width:100%;text-align:left;font-weight:700;padding:6px 9px}
+#tableau td{border-bottom:1px solid var(--trait);border-right:1px solid var(--trait);padding:0;vertical-align:middle;height:42px;background:var(--fond)}
+#tableau td input,#tableau td select,#tableau td textarea{border:0;border-radius:0;background:none;min-height:42px;padding:5px 9px}#tableau td textarea{height:42px;resize:none;display:block;line-height:1.15;padding:4px 9px}
+#tableau td button{border:0;border-radius:0;background:none;width:100%;text-align:left;min-height:42px;padding:4px 9px;line-height:1.15}#tableau td button.vide{color:var(--doux)}
+#tableau tr.sel td{background:light-dark(#fff6d6,#2c2c17)}#tableau .fixe{position:sticky;left:0;z-index:2}#tableau th.fixe{z-index:4}
+#tableau .ph{width:100%;height:42px;font-size:14px;color:var(--lien);padding:0;text-align:center;overflow:hidden}#tableau .ph img{margin:auto;width:36px;height:42px;object-fit:cover;display:block}
+#tableau .lien{padding:4px 9px;color:var(--doux);line-height:1.15}.past{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid #7f9186;vertical-align:middle}
+#ajoutL{margin:12px;position:sticky;left:12px}
+</style>
+  <section id="tableau" aria-label="Tableau" hidden></section>
+<style>
+#fiche{width:350px;flex:none;border-left:1px solid var(--trait);background:var(--fond);overflow:auto;padding:14px 16px 40px;z-index:10}
+#fiche .t{display:flex;gap:12px;align-items:flex-start}#fiche .t>div{flex:1}
+#fiche label.l{display:block;font-size:14px;color:var(--doux);margin-top:9px}#fiche .deux{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+#photo{width:92px;height:114px;border:2px dashed var(--lien);color:var(--lien);border-radius:6px;padding:4px;overflow:hidden;flex:none;font-size:14px;line-height:1.15;background:var(--creux)}#photo.on{padding:0;border-style:solid}#photo img{width:100%;height:100%;object-fit:cover;display:block}
+.pers{display:flex;align-items:center;gap:4px;margin-bottom:4px}.pers button:first-child{flex:1;text-align:left}.pers button+button{padding:6px 11px}
+.fam{border-top:1px solid var(--trait);padding:10px 0 4px}.fam .ligne{display:flex;gap:8px;align-items:center;margin:4px 0}.fam .ligne input[type=text]{width:130px;flex:none}.fam .ligne label{display:flex;gap:6px;align-items:center}
+.teintes{display:flex;flex-wrap:wrap;gap:6px}.teintes button{width:40px;min-height:40px;padding:0}.teintes [aria-pressed=true]{outline:3px solid #e0742c}
+.rang{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.note{font-size:14px;color:var(--doux)}
+@media(max-width:760px){#fiche{position:absolute;inset:auto 0 0 0;width:auto;height:min(62%,540px);border-left:0;border-top:2px solid var(--lien);box-shadow:0 -6px 24px #0003}}
+</style>
+  <aside id="fiche" aria-label="Fiche de la personne" hidden></aside>
+</main>
+
+<style>
+dialog{border:0;border-radius:10px;padding:18px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--fond);color:var(--encre)}dialog::backdrop{background:#0b1a12b0}
+dialog .pied{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+.choix{max-height:36vh;overflow:auto;border:1px solid var(--trait);border-radius:6px;margin-top:8px}
+#dImp{width:min(1120px,calc(100vw - 24px));padding:0}#dImp .cote{display:grid;grid-template-columns:300px minmax(0,1fr)}#dImp form{padding:18px}#dImp form>label{display:flex;gap:9px;align-items:center;margin:9px 0}#dImp input[type=range]{width:100%;accent-color:#17603f}
+#apercu{background:light-dark(#dfe7e2,#0a120d);padding:16px;display:flex;align-items:center;justify-content:center;height:min(76dvh,640px)}#apercu svg{width:100%;height:100%;font-family:Calibri,Carlito,sans-serif}
+#gros{font-size:34px;font-weight:700;line-height:1.05;margin:14px 0 2px}
+@media(max-width:760px){#dImp .cote{grid-template-columns:1fr}#apercu{height:38dvh;order:-1}}
+#mot{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#13241b;color:#fff;padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px);z-index:60}
+</style>
+<dialog id="dChoix" aria-labelledby="dcT"></dialog>
+<dialog id="dInfo"></dialog>
+<dialog id="dImp" aria-labelledby="diT"><div class="cote"><form method="dialog"><h2 id="diT">Imprimer en A4</h2>
+  <p id="gros"></p><p id="detail" class="note"></p>
+  <label for="cols" style="display:block">Taille du dessin : <b id="colsT"></b><input type="range" id="cols" min="1" max="12" value="3"></label>
+  <label><input type="radio" name="sens" id="sPay" value="paysage" checked>Feuilles en paysage</label><label><input type="radio" name="sens" id="sPor" value="portrait">Feuilles en portrait</label>
+  <label><input type="checkbox" id="iPlan" checked>Page de garde avec le plan d’assemblage</label><label><input type="checkbox" id="iListe">Ajouter la liste des personnes</label>
+  <div class="pied"><button value="non">Fermer</button><button type="button" id="faitPdf" class="fort">Créer le PDF</button></div></form><div id="apercu"></div></div></dialog>
+<div id="mot" role="status" hidden></div>
+<input type="file" id="fPhoto" accept="image/*" hidden><input type="file" id="fImport" accept=".ged,.csv,.txt,.json,text/csv,text/plain" hidden><input type="file" id="fSauve" accept=".json,application/json" hidden>
+<script id="donnees" type="application/json">null</script>
+<script src="logique.js"></script>
+<script src="exemple.js"></script>
+<script src="polices.js"></script>
+<script src="dessin.js"></script>
+<script src="app.js"></script>
+<script src="jspdf.js" defer></script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.storage?.persist?.();</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+/* Famille fictive montrée tant qu'aucun arbre n'existe. */
+const familleExemple = () => {
+  const E = { titre: 'Famille Morel', centre: 'camille', personnes: {}, unions: {} }; let n = 0;
+  const P = (id, prenom, nom, sexe, naissance, deces, parents, desc, couleur) => E.personnes[id] = Logique.personne({ id, prenom, nom, sexe, naissance, deces: deces || '', parents: parents || '', desc: desc || '', couleur: couleur || '' });
+  const U = (id, a, b, date, fin) => E.unions[id] = Logique.union({ id, a, b, date, fin: !!fin, ordre: ++n });
+  const v = '#d5ebd0', b = '#cfe3f7', o = '#fde2b8', r = '#f9d3cd';
+  P('auguste', 'Auguste', 'Morel', 'M', '14/02/1888', '1951', '', 'Tonnelier à Beaune. Il a tenu l’atelier de la rue des Tonneliers pendant trente ans. Il jouait du cornet à la fanfare.', v);
+  P('leonie', 'Léonie', 'Garnier', 'F', '1892', '1924', '', 'Couturière. Première épouse d’Auguste.', v);
+  P('berthe', 'Berthe', 'Collin', 'F', '03/09/1899', '1980', '', 'Seconde épouse d’Auguste. Elle a élevé les enfants des deux mariages.', v);
+  U('u1', 'auguste', 'leonie', '1912'); U('u2', 'auguste', 'berthe', '1926');
+  P('marcel', 'Marcel', 'Morel', 'M', '1914', '1990', 'u1', 'Parti s’installer à Lyon en 1936.', v);
+  P('odette', 'Odette', 'Vial', 'F', '1918', '2001', '', '', v); U('u3', 'marcel', 'odette', '1939');
+  P('jeanne', 'Jeanne', 'Morel', 'F', '1919', '1944', 'u1', '', v);
+  P('henri', 'Henri', 'Morel', 'M', '22/06/1928', '2009', 'u2', 'Instituteur à Dijon. Il a écrit un carnet sur la vie du village. Grand amateur de cyclisme.', v);
+  P('bernard', 'Bernard', 'Morel', 'M', '1942', '2015', 'u3', '', v); P('annick', 'Annick', 'Morel', 'F', '1947', '', 'u3', '', v);
+  P('eugene', 'Eugène', 'Lambert', 'M', '1897', '1968', '', 'Garde-barrière sur la ligne Dijon-Is-sur-Tille.', o);
+  P('marthe', 'Marthe', 'Petit', 'F', '1901', '1977', '', '', o); U('u4', 'eugene', 'marthe', '1922');
+  P('simone', 'Simone', 'Lambert', 'F', '11/11/1930', '2018', 'u4', 'Couturière puis mère au foyer. Sa recette de pain d’épices circule encore dans la famille.', o);
+  P('raymond', 'Raymond', 'Lambert', 'M', '1925', '1999', 'u4', '', o); P('colette', 'Colette', 'Roy', 'F', '1929', '2011', '', '', o); U('u5', 'raymond', 'colette', '1950');
+  P('gilles', 'Gilles', 'Lambert', 'M', '1953', '', 'u5', '', o);
+  U('u6', 'henri', 'simone', '1952');
+  P('paul', 'Paul', 'Fabre', 'M', '1926', '1995', '', 'Vigneron près de Nîmes.', b); P('lucie', 'Lucie', 'Arnaud', 'F', '1931', '2020', '', 'Factrice. Elle connaissait tout le canton.', b); U('u7', 'paul', 'lucie', '1954');
+  P('michel', 'Michel', 'Morel', 'M', '1954', '', 'u6', 'Ingénieur à la retraite. Il restaure des vélos anciens.', v);
+  P('francoise', 'Françoise', 'Morel', 'F', '1957', '', 'u6', '', v); P('alain', 'Alain', 'Meunier', 'M', '1955', '', '', '', v); U('u8', 'francoise', 'alain', '1980');
+  P('claire', 'Claire', 'Fabre', 'F', '30/04/1958', '', 'u7', 'Infirmière à Montpellier, puis à Dijon.', b);
+  P('jacques', 'Jacques', 'Fabre', 'M', '1961', '', 'u7', '', b); P('nadia', 'Nadia', 'Benali', 'F', '1964', '', '', '', b); U('u9', 'jacques', 'nadia', '1990');
+  U('u10', 'michel', 'claire', '1983', true); P('sylvie', 'Sylvie', 'Perrin', 'F', '1963', '', '', 'Seconde épouse de Michel.', r); U('u11', 'michel', 'sylvie', '1998');
+  P('thomas', 'Thomas', 'Meunier', 'M', '1982', '', 'u8', '', v); P('elise', 'Élise', 'Meunier', 'F', '1985', '', 'u8', '', v);
+  P('camille', 'Camille', 'Morel', 'F', '17/05/1986', '', 'u10', 'Personne centrale de cet exemple. Les liens de parenté du tableau sont calculés à partir d’elle.', '#fff0a3');
+  P('julien', 'Julien', 'Morel', 'M', '1989', '', 'u10', '', v); P('lea', 'Léa', 'Morel', 'F', '2000', '', 'u11', '', r);
+  P('sami', 'Sami', 'Fabre', 'M', '1992', '', 'u9', '', b); P('ines', 'Inès', 'Fabre', 'F', '1995', '', 'u9', '', b);
+  P('antoine', 'Antoine', 'Roche', 'M', '1984', '', '', '', ''); U('u12', 'antoine', 'camille', '2012');
+  P('jules', 'Jules', 'Roche', 'M', '2014', '', 'u12', '', ''); P('alice', 'Alice', 'Roche', 'F', '2017', '', 'u12', '', '');
+  return E;
+};
