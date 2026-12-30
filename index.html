@@ -71,11 +71,12 @@ input[type=checkbox],input[type=radio]{width:19px;height:19px;accent-color:#1760
     <div id="outils"><button class="z" id="zm" aria-label="Réduire">−</button><button class="z" id="zp" aria-label="Agrandir">+</button><button id="ajuste">Tout voir</button>
       <select id="mode" aria-label="Taille des cases"><option value="simple">Cases simples</option><option value="detail">Cases détaillées</option></select>
       <select id="filtre" aria-label="Personnes affichées"><option value="tout">Toute la famille</option><option value="asc">Ascendance directe</option><option value="desc">Descendance</option></select>
+      <select id="cousins" aria-label="Disposition des cousins"><option value="loin">Cousins éloignés en colonne</option><option value="tous">Tous les cousins en colonne</option><option value="ligne">Tout le monde en ligne</option></select>
       <label class="edit"><input type="checkbox" id="groupe">Déplacer avec la descendance</label><button id="replace" class="edit">Replacer automatiquement</button></div>
   </section>
 <style>
 #tableau{flex:1;overflow:auto;padding-bottom:70px}
-#tableau table{border-collapse:separate;border-spacing:0;min-width:1640px;width:100%;font-size:15px}
+#tableau table{border-collapse:separate;border-spacing:0;min-width:1810px;width:100%;font-size:15px}
 #tableau th{position:sticky;top:0;z-index:3;background:var(--creux);text-align:left;padding:0;border-bottom:2px solid var(--lien);border-right:1px solid var(--trait)}#tableau th button{border:0;background:none;width:100%;text-align:left;font-weight:700;padding:6px 9px}
 #tableau td{border-bottom:1px solid var(--trait);border-right:1px solid var(--trait);padding:0;vertical-align:middle;height:42px;background:var(--fond)}
 #tableau td input,#tableau td select,#tableau td textarea{border:0;border-radius:0;background:none;min-height:42px;padding:5px 9px}#tableau td textarea{height:42px;resize:none;display:block;line-height:1.15;padding:4px 9px}
@@ -89,7 +90,7 @@ input[type=checkbox],input[type=radio]{width:19px;height:19px;accent-color:#1760
 <style>
 #fiche{width:350px;flex:none;border-left:1px solid var(--trait);background:var(--fond);overflow:auto;padding:14px 16px 40px;z-index:10}
 #fiche .t{display:flex;gap:12px;align-items:flex-start}#fiche .t>div{flex:1}
-#fiche label.l{display:block;font-size:14px;color:var(--doux);margin-top:9px}#fiche .deux{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+#fiche label.l{display:block;font-size:14px;color:var(--doux);margin-top:9px}#fiche .coche{display:flex;align-items:center;gap:7px;min-height:32px}#fiche .deux{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 #photo{width:92px;height:114px;border:2px dashed var(--lien);color:var(--lien);border-radius:6px;padding:4px;overflow:hidden;flex:none;font-size:14px;line-height:1.15;background:var(--creux)}#photo.on{padding:0;border-style:solid}#photo img{width:100%;height:100%;object-fit:cover;display:block}
 .pers{display:flex;align-items:center;gap:4px;margin-bottom:4px}.pers button:first-child{flex:1;text-align:left}.pers button+button{padding:6px 11px}
 .fam{border-top:1px solid var(--trait);padding:10px 0 4px}.fam .ligne{display:flex;gap:8px;align-items:center;margin:4px 0}.fam .ligne input[type=text]{width:130px;flex:none}.fam .ligne label{display:flex;gap:6px;align-items:center}
@@ -115,6 +116,7 @@ dialog .pied{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin
 <dialog id="dImp" aria-labelledby="diT"><div class="cote"><form method="dialog"><h2 id="diT">Imprimer en A4</h2>
   <p id="gros"></p><p id="detail" class="note"></p>
   <label for="cols" style="display:block">Taille du dessin : <b id="colsT"></b><input type="range" id="cols" min="1" max="12" value="3"></label>
+  <label for="iCousins" style="display:block">Cousins<select id="iCousins"><option value="loin">Cousins éloignés en colonne</option><option value="tous">Tous les cousins en colonne</option><option value="ligne">Tout le monde en ligne</option></select></label>
   <label><input type="radio" name="sens" id="sPay" value="paysage" checked>Feuilles en paysage</label><label><input type="radio" name="sens" id="sPor" value="portrait">Feuilles en portrait</label>
   <label><input type="checkbox" id="iPlan" checked>Page de garde avec le plan d’assemblage</label><label><input type="checkbox" id="iListe">Ajouter la liste des personnes</label>
   <div class="pied"><button value="non">Fermer</button><button type="button" id="faitPdf" class="fort">Créer le PDF</button></div></form><div id="apercu"></div></div></dialog>

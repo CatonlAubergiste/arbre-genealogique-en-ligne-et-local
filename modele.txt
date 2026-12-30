@@ -67,11 +67,12 @@ input[type=checkbox],input[type=radio]{width:19px;height:19px;accent-color:#1760
     <div id="outils"><button class="z" id="zm" aria-label="Réduire">−</button><button class="z" id="zp" aria-label="Agrandir">+</button><button id="ajuste">Tout voir</button>
       <select id="mode" aria-label="Taille des cases"><option value="simple">Cases simples</option><option value="detail">Cases détaillées</option></select>
       <select id="filtre" aria-label="Personnes affichées"><option value="tout">Toute la famille</option><option value="asc">Ascendance directe</option><option value="desc">Descendance</option></select>
+      <select id="cousins" aria-label="Disposition des cousins"><option value="loin">Cousins éloignés en colonne</option><option value="tous">Tous les cousins en colonne</option><option value="ligne">Tout le monde en ligne</option></select>
       <label class="edit"><input type="checkbox" id="groupe">Déplacer avec la descendance</label><button id="replace" class="edit">Replacer automatiquement</button></div>
   </section>
 <style>
 #tableau{flex:1;overflow:auto;padding-bottom:70px}
-#tableau table{border-collapse:separate;border-spacing:0;min-width:1640px;width:100%;font-size:15px}
+#tableau table{border-collapse:separate;border-spacing:0;min-width:1810px;width:100%;font-size:15px}
 #tableau th{position:sticky;top:0;z-index:3;background:var(--creux);text-align:left;padding:0;border-bottom:2px solid var(--lien);border-right:1px solid var(--trait)}#tableau th button{border:0;background:none;width:100%;text-align:left;font-weight:700;padding:6px 9px}
 #tableau td{border-bottom:1px solid var(--trait);border-right:1px solid var(--trait);padding:0;vertical-align:middle;height:42px;background:var(--fond)}
 #tableau td input,#tableau td select,#tableau td textarea{border:0;border-radius:0;background:none;min-height:42px;padding:5px 9px}#tableau td textarea{height:42px;resize:none;display:block;line-height:1.15;padding:4px 9px}
@@ -85,7 +86,7 @@ input[type=checkbox],input[type=radio]{width:19px;height:19px;accent-color:#1760
 <style>
 #fiche{width:350px;flex:none;border-left:1px solid var(--trait);background:var(--fond);overflow:auto;padding:14px 16px 40px;z-index:10}
 #fiche .t{display:flex;gap:12px;align-items:flex-start}#fiche .t>div{flex:1}
-#fiche label.l{display:block;font-size:14px;color:var(--doux);margin-top:9px}#fiche .deux{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+#fiche label.l{display:block;font-size:14px;color:var(--doux);margin-top:9px}#fiche .coche{display:flex;align-items:center;gap:7px;min-height:32px}#fiche .deux{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 #photo{width:92px;height:114px;border:2px dashed var(--lien);color:var(--lien);border-radius:6px;padding:4px;overflow:hidden;flex:none;font-size:14px;line-height:1.15;background:var(--creux)}#photo.on{padding:0;border-style:solid}#photo img{width:100%;height:100%;object-fit:cover;display:block}
 .pers{display:flex;align-items:center;gap:4px;margin-bottom:4px}.pers button:first-child{flex:1;text-align:left}.pers button+button{padding:6px 11px}
 .fam{border-top:1px solid var(--trait);padding:10px 0 4px}.fam .ligne{display:flex;gap:8px;align-items:center;margin:4px 0}.fam .ligne input[type=text]{width:130px;flex:none}.fam .ligne label{display:flex;gap:6px;align-items:center}
@@ -111,6 +112,7 @@ dialog .pied{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin
 <dialog id="dImp" aria-labelledby="diT"><div class="cote"><form method="dialog"><h2 id="diT">Imprimer en A4</h2>
   <p id="gros"></p><p id="detail" class="note"></p>
   <label for="cols" style="display:block">Taille du dessin : <b id="colsT"></b><input type="range" id="cols" min="1" max="12" value="3"></label>
+  <label for="iCousins" style="display:block">Cousins<select id="iCousins"><option value="loin">Cousins éloignés en colonne</option><option value="tous">Tous les cousins en colonne</option><option value="ligne">Tout le monde en ligne</option></select></label>
   <label><input type="radio" name="sens" id="sPay" value="paysage" checked>Feuilles en paysage</label><label><input type="radio" name="sens" id="sPor" value="portrait">Feuilles en portrait</label>
   <label><input type="checkbox" id="iPlan" checked>Page de garde avec le plan d’assemblage</label><label><input type="checkbox" id="iListe">Ajouter la liste des personnes</label>
   <div class="pied"><button value="non">Fermer</button><button type="button" id="faitPdf" class="fort">Créer le PDF</button></div></form><div id="apercu"></div></div></dialog>
@@ -133,8 +135,8 @@ const Logique = (() => {
     return a * 10000 + m * 100 + j;
   }
   const nom = p => p ? [p.prenom, p.nom].filter(Boolean).join(' ') || 'Sans nom' : '';
-  const personne = o => ({ id: uid(), prenom: '', nom: '', sexe: '', naissance: '', deces: '', desc: '', photo: '', couleur: '', dx: 0, dy: 0, mode: '', repA: false, parents: '', ...o });
-  const union = o => ({ id: uid(), a: '', b: '', date: '', fin: false, rep: false, ordre: Date.now(), ...o });
+  const personne = o => ({ id: uid(), prenom: '', nom: '', sexe: '', naissance: '', deces: '', desc: '', photo: '', couleur: '', dx: 0, dy: 0, mode: '', rang: '', repA: false, parents: '', ...o });
+  const union = o => ({ id: uid(), a: '', b: '', date: '', fin: false, rep: false, vert: '', ordre: Date.now(), ...o });
 
   function index(E) {
     const enf = {}, uns = {};
@@ -152,18 +154,54 @@ const Logique = (() => {
   const descendants = (ix, ids) => marche(ids, ix.enfants);
   const ascendants = (ix, ids) => marche(ids, ix.parents);
 
+  const directs = (E, ix) => E.personnes[E.centre] ? ascendants(ix, [E.centre]) : new Set();
+
+  /* Familles rangées en colonne : pour une union, tous les enfants hors lignée directe, avec leur descendance.
+     E.cousins : 'ligne', 'loin' (à partir des frères et sœurs des grands-parents) ou 'tous'. union.vert : 'v', 'h' ou '' (réglage général).
+     personne.rang prime sur tout : 'proche' reste en ligne avec sa descendance, 'loin' passe en colonne. */
+  function colonnes(E, ix, vis) {
+    const A = {}, dir = directs(E, ix), par = {}, dans = new Set(), possible = {}; if (E.personnes[E.centre]) { A[E.centre] = 0; const f = [E.centre]; while (f.length) { const q = f.shift(); ix.parents(q).forEach(r => { if (!(r in A)) { A[r] = A[q] + 1; f.push(r); } }); } }
+    const seuil = E.cousins === 'ligne' ? 1e9 : E.cousins === 'tous' ? 2 : 3, vu = q => q && vis.has(q);
+    const us = Object.values(E.unions).filter(u => vu(u.a) || vu(u.b)), gen = u => Math.max(-1, ...[u.a, u.b].filter(q => q in A).map(q => A[q]));
+    us.sort((u, v) => gen(v) - gen(u)); // les ancêtres les plus lointains d'abord
+    const herite = new Set(); // personnes en ligne seulement parce qu'un proche est dans leur descendance
+    const essai = (u, garde, voulu) => (ix.enf[u.id] || []).filter(k => { if (!vu(k) || dir.has(k) || dans.has(k)) return false; const r = E.personnes[k].rang; if (garde && (r === 'proche' || (r !== 'loin' && !voulu))) return false;
+      const S = marche([k], q => ix.uns[q].flatMap(w => [ix.conjoint(w, q), ...ix.enf[w.id]]).filter(vu));
+      if ([...S].some(x => E.personnes[x].rang === 'proche')) { if (garde) herite.add(k); return false; }
+      for (const x of S) if (dir.has(x) || dans.has(x) || (x !== k && ix.parents(x).some(y => vu(y) && !S.has(y)))) return false;
+      if (garde) S.forEach(x => dans.add(x)); return true; });
+    const veut = u => u.vert === 'v' || (u.vert !== 'h' && (gen(u) >= seuil || herite.has(u.a) || herite.has(u.b)));
+    // une famille demandée en colonne au sein d'une autre colonne y est déjà : l'ordre du plus ancien au plus récent suffit
+    const niveau = {}; const prof = u => niveau[u.id] ??= (() => { niveau[u.id] = 0; const p = [u.a, u.b].filter(vu).map(q => E.unions[E.personnes[q].parents]).filter(Boolean); return p.length ? 1 + Math.max(...p.map(prof)) : 0; })();
+    us.sort((u, v) => prof(u) - prof(v));
+    for (const u of us) { if (dans.has(u.a) || dans.has(u.b)) continue; possible[u.id] = essai(u).length; const k = essai(u, true, veut(u)); if (k.length) par[u.id] = k; }
+    return { par, dans, possible };
+  }
+  /* Une colonne : liste de cases empilées et décalées selon la génération, coupée en plusieurs piles si elle est trop haute. */
+  const RETRAIT = 24, HAUT_PILE = 620;
+  function empile(E, ix, vis, kids, taille) {
+    const fam = kids.map(k => { const L = [], fait = new Set(), mis = new Set(); let y = 0; const mets = (q, d, ec) => { const t = taille(q); mis.add(q); if (L.length) y += ec; L.push({ q, x: d * RETRAIT, y, w: t.w, h: t.h }); y += t.h; };
+      const suite = (q, d) => { for (const u of ix.uns[q]) if (!fait.has(u.id)) { fait.add(u.id); const c = ix.conjoint(u, q), neuf = c && vis.has(c) && !mis.has(c); if (neuf) mets(c, d, 3); for (const e of ix.enf[u.id]) if (vis.has(e) && !mis.has(e)) { mets(e, d + 1, 7); suite(e, d + 1); } if (neuf) suite(c, d); } };
+      mets(k, 0, 0); suite(k, 0); return { k, L, h: y, w: Math.max(...L.map(o => o.x + o.w)) }; });
+    const total = fam.reduce((s, f) => s + f.h + 14, 0), max = Math.max(...fam.map(f => f.h), Math.min(HAUT_PILE, total)), piles = []; let p = null;
+    for (const f of fam) { if (!p || p.h + 14 + f.h > max + 1) piles.push(p = { f: [], h: -14, w: 0 }); f.y = p.h + 14; p.h = f.y + f.h; p.w = Math.max(p.w, f.w); p.f.push(f); }
+    let x = 0; const R = { cases: {}, dos: [], w: 0, h: Math.max(...piles.map(q => q.h)) };
+    for (const q of piles) { R.dos.push({ x: x + 5, k: q.f.map(f => f.k) }); for (const f of q.f) for (const o of f.L) R.cases[o.q] = { x: x + 20 + o.x, y: f.y + o.y, w: o.w, h: o.h }; x += 20 + q.w + 32; }
+    R.w = x - 6; return R;
+  }
+
   /* Personnes masquées par les branches repliées. Renvoie {vis:Set, nU:{union:n}, nA:{personne:n}} */
   function visibles(E, ix, filtre) {
-    const cache = new Set(), nU = {}, nA = {};
+    const cache = new Set(), nU = {}, nA = {}, dir = directs(E, ix);
     const autour = (saufU, saufP) => id => {
       const r = []; const pu = E.personnes[id].parents;
       if (pu && E.unions[pu] && !(saufU === pu) && !(saufP === id)) r.push(...ix.parents(id), ...ix.enf[pu].filter(x => x !== saufP));
       for (const u of ix.uns[id]) { r.push(ix.conjoint(u, id)); if (u.id !== saufU) r.push(...ix.enf[u.id].filter(x => x !== saufP)); }
       return r;
     };
-    for (const u of Object.values(E.unions)) if (u.rep && ix.enf[u.id]?.length) {
-      let s = marche(ix.enf[u.id], autour(u.id));
-      if (s.has(u.a) || s.has(u.b)) s = descendants(ix, ix.enf[u.id]);
+    for (const u of Object.values(E.unions)) if (u.rep) { // la lignée directe reste toujours visible
+      const k = (ix.enf[u.id] || []).filter(q => !dir.has(q)); if (!k.length) continue; let s = marche(k, autour(u.id));
+      if (s.has(u.a) || s.has(u.b) || [...s].some(q => dir.has(q))) s = new Set([...descendants(ix, k)].filter(q => !dir.has(q)));
       nU[u.id] = s.size; s.forEach(x => cache.add(x));
     }
     for (const p of Object.values(E.personnes)) if (p.repA && ix.parents(p.id).length) {
@@ -182,7 +220,14 @@ const Logique = (() => {
 
   /* ---------- placement automatique ---------- */
   const ECART_COUPLE = 40, ECART = 26, ECART_FAM = 46;
-  function placer(E, ix, vis, taille) {
+  function placer(E0, ix0, vis0, taille0, col) {
+    let E = E0, ix = ix0, vis = vis0, taille = taille0; const blocsCol = {};
+    if (col && Object.keys(col.par).length) { // chaque colonne devient une seule grande case fictive
+      E = { ...E0, personnes: { ...E0.personnes } }; ix = { ...ix0, enf: { ...ix0.enf }, uns: { ...ix0.uns } }; vis = new Set([...vis0].filter(q => !col.dans.has(q)));
+      for (const u in col.par) { const id = '§' + u, B = empile(E0, ix0, vis0, col.par[u], taille0); blocsCol[id] = B; E.personnes[id] = { id, parents: u, sexe: '', naissance: '' }; ix.uns[id] = []; ix.enf[u] = [...ix0.enf[u].filter(q => !col.dans.has(q)), id]; vis.add(id); }
+      ix.parents = q => q[0] === '§' ? [E.unions[q.slice(1)].a, E.unions[q.slice(1)].b].filter(r => r && E.personnes[r]) : ix0.parents(q);
+      taille = q => blocsCol[q] ? { w: blocsCol[q].w, h: 28 } : taille0(q);
+    }
     const ids = [...vis]; if (!ids.length) return { pos: {}, W: 0, H: 0, bus: {} };
     // 1. générations
     const g = {}; const depart = [vis.has(E.centre) ? E.centre : ids[0], ...ids];
@@ -212,7 +257,7 @@ const Logique = (() => {
       else m = [d];
       const b = { m, g: g[d], x: 0 }; m.forEach(q => bloc[q] = b); blocs.push(b);
     }
-    const mesure = b => { let x = 0; b.off = {}; b.m.forEach((q, i) => { const w = taille(q).w; if (i) x += ECART_COUPLE; b.off[q] = x + w / 2; x += w; }); b.w = x; };
+    const mesure = b => { let x = 0; b.off = {}; b.m.forEach((q, i) => { const w = taille(q).w; if (i) x += ECART_COUPLE; b.off[q] = blocsCol[q] ? 5 : x + w / 2; x += w; }); b.w = x; };
     blocs.forEach(mesure);
     // 3. ordre initial : ascendance de gauche, bloc, ascendance de droite, descendance
     const gm = Math.min(...blocs.map(b => b.g)), rangs = []; blocs.forEach(b => { b.g -= gm; rangs[b.g] ||= []; }); for (let i = 0; i < rangs.length; i++) rangs[i] ||= [];
@@ -240,8 +285,8 @@ const Logique = (() => {
       let i = 0; for (const e of P) for (let k = 0; k < e.n; k++, i++) r[i].x = e.s / e.w + r[i].cum;
     }
     const cible = (pH, pB) => b => { let s = 0, w = 0;
-      for (const l of parBas.get(b) || []) { const v = ancre(l.o); s += (b.x + v - X(l.k)) * pB; w += pB; }
-      const us = new Set((parHaut.get(b) || []).map(l => l.o)); for (const o of us) { const xs = o.k.map(X); const c = (Math.min(...xs) + Math.max(...xs)) / 2; s += (b.x + c - ancre(o)) * pH; w += pH; }
+      for (const l of parBas.get(b) || []) { const v = ancre(l.o), f = blocsCol[l.k] ? .25 : 1; s += (b.x + v - X(l.k)) * pB * f; w += pB * f; }
+      const us = new Set((parHaut.get(b) || []).map(l => l.o)); for (const o of us) { const kk = o.k.filter(k => !blocsCol[k]), xs = (kk.length ? kk : o.k).map(X); const c = (Math.min(...xs) + Math.max(...xs)) / 2; s += (b.x + c - ancre(o)) * pH; w += pH; }
       return w ? [s / w, w] : [b.x, .05]; };
     const detend = n => { for (let i = 0; i < n; i++) { for (let r = 1; r < rangs.length; r++) resout(rangs[r], cible(.3, 1)); for (let r = rangs.length - 2; r >= 0; r--) resout(rangs[r], cible(1, .3)); } };
     // 5. améliorations locales : échanges de voisins et inversions de couples
@@ -264,16 +309,41 @@ const Logique = (() => {
       detend(gros ? 4 : 12); if (!mieux) break; }
     detend(gros ? 10 : 40);
     // 6. voies horizontales distinctes, puis hauteurs
-    const bus = {}, pos = {}; let y = 0;
+    const bus = {}, pos = {}; let y = 0; const YR = [];
+    const cales = []; // les colonnes descendent sur plusieurs rangées : on y réserve la même largeur
+    const etage = () => { let y = 0; rangs.forEach((r, n) => { YR[n] = y; let h = 0; r.forEach(b => b.m && b.m.forEach(q => h = Math.max(h, taille(q).h))); const v = UV.filter(o => o.k.length && bloc[o.m[0]].g === n).length; y += h + 64 + Math.min(4, v) * 9; }); };
+    if (Object.keys(blocsCol).length) { etage();
+      const milieu = b => b.x + b.w / 2; for (const id in blocsCol) { const b = bloc[id], bas = YR[b.g] + blocsCol[id].h + 24; for (let n = b.g + 1; n < rangs.length && YR[n] < bas; n++) cales.push({ de: b, n }); }
+      const pose = () => { rangs.forEach((r, n) => { const c = cales.filter(c => c.n === n).map(c => ({ m: [], off: {}, cale: c.de, x: c.de.x, w: c.de.w })); if (c.length) { const s = [...r.filter(b => !b.cale), ...c].sort((a, b) => milieu(a) - milieu(b)); r.splice(0, r.length, ...s); } }); };
+      const cb = (pH, pB) => { const f = cible(pH, pB); return b => b.cale ? [b.cale.x, 6] : f(b); };
+      const regle = tours => { pose();
+        for (let i = 0; i < tours; i++) { for (let n = 1; n < rangs.length; n++) resout(rangs[n], cb(.3, 1)); for (let n = rangs.length - 2; n >= 0; n--) resout(rangs[n], cb(1, .3)); for (const r of rangs) for (const b of r) if (b.cale) b.cale.x += (b.x - b.cale.x) * .35; }
+        // calage exact, de gauche à droite : une colonne et ses réserves partagent la même abscisse
+        rangs.forEach(r => r.forEach(b => { if (b.cale) b.x = b.cale.x; })); rangs.forEach(r => r.sort((a, b) => milieu(a) - milieu(b)));
+        for (let i = 0, ch = true; ch && i < 400; i++) { ch = false; for (const r of rangs) for (let k = 1; k < r.length; k++) { const a = r[k - 1], b = r[k], A = a.cale || a, B = b.cale || b, m = A.x + A.w + ecart(a, b); if (B.x < m - .5) { B.x = m; ch = true; } } }
+        rangs.forEach(r => { for (let k = r.length - 1; k >= 0; k--) if (r[k].cale) r.splice(k, 1); }); };
+      // traits passant derrière une colonne, croisements et largeur totale
+      const note = () => { let c = 0, x0 = Infinity, x1 = -Infinity; blocs.forEach(b => { x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x + b.w); });
+        for (const o of UV) if (o.k.length) { const n = bloc[o.m[0]].g, u = ancre(o), xs = [u, ...o.k.map(X)], g = Math.min(...xs), d = Math.max(...xs); c += (d - g) * .12; for (const q of cales) if (q.n === n + 1 && q.de.x < d && q.de.x + q.de.w > g) c += 260; }
+        for (const l of inter) if (l) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (l[i].o !== l[j].o && (ancre(l[i].o) - ancre(l[j].o)) * (X(l[i].k) - X(l[j].k)) < 0) c += 90;
+        return c + (x1 - x0) * .35; };
+      const garde = () => ({ r: rangs.map(r => [...r]), x: blocs.map(b => b.x) }), remets = e => { rangs.forEach((r, n) => r.splice(0, r.length, ...e.r[n])); blocs.forEach((b, i) => b.x = e.x[i]); };
+      regle(40); let mieux = garde(), nt = note(); const fin2 = Date.now() + 700;
+      for (let tour = 0, ch = true; ch && tour < 4 && Date.now() < fin2; tour++) { ch = false;
+        for (const id in blocsCol) { const b = bloc[id], r = rangs[b.g]; if (r.length > 60) continue;
+          for (let j = 0; j < r.length && Date.now() < fin2; j++) { const i = r.indexOf(b); if (j === i) continue; r.splice(i, 1); r.splice(j, 0, b); let x = Math.min(...r.map(q => q.x)); r.forEach((q, k) => { if (k) x += ecart(r[k - 1], q); q.x = Math.max(x, q === b ? x : q.x); x = q.x + q.w; });
+            regle(12); const v = note(); if (v < nt - 5) { nt = v; mieux = garde(); ch = true; } else remets(mieux); } } }
+      remets(mieux); regle(50); if (note() > nt + 60) remets(mieux); }
     const fin = blocs.reduce((m, b) => Math.min(m, b.x), Infinity); blocs.forEach(b => b.x -= fin);
     rangs.forEach((r, n) => { let h = 0; r.forEach(b => b.m.forEach(q => { const t = taille(q); h = Math.max(h, t.h); pos[q] = { x: X(q) - t.w / 2, y, w: t.w, h: t.h, g: n }; }));
       const voies = []; let extra = 0; r.forEach(b => { if (b.m.length > 2) extra = Math.max(extra, (b.m.length - 2) * 8 + 14); });
-      const os = UV.filter(o => o.k.length && bloc[o.m[0]].g === n).map(o => { const xs = [ancre(o), ...o.k.map(X)]; return { o, a: Math.min(...xs), b: Math.max(...xs) }; }).sort((p, q) => (p.b - p.a) - (q.b - q.a));
+      const os = UV.filter(o => o.k.length && bloc[o.m[0]].g === n).map(o => { const xs = [ancre(o), ...o.k.flatMap(k => blocsCol[k] ? blocsCol[k].dos.map(d => bloc[k].x + d.x) : [X(k)])]; return { o, a: Math.min(...xs), b: Math.max(...xs) }; }).sort((p, q) => (p.b - p.a) - (q.b - q.a));
       for (const s of os) { let v = 0; if (s.b - s.a > 2) while ((voies[v] ||= []).some(t => t.a < s.b + 10 && t.b > s.a - 10)) v++; (voies[v] ||= []).push(s); s.v = v; }
       const base = y + h + extra + 30; os.forEach(s => bus[s.o.u.id] = base + (voies.length - 1 - s.v) * 9);
       y = base + Math.max(0, voies.length - 1) * 9 + 34; });
+    const dos = {}; for (const id in blocsCol) { const B = blocsCol[id], x = bloc[id].x, y0 = pos[id].y; dos[id.slice(1)] = B.dos.map(d => ({ x: x + d.x, k: d.k })); for (const q in B.cases) { const c = B.cases[q]; pos[q] = { x: x + c.x, y: y0 + c.y, w: c.w, h: c.h, g: pos[id].g, col: true }; } delete pos[id]; }
     let W = 0, H = 0; Object.values(pos).forEach(p => { W = Math.max(W, p.x + p.w); H = Math.max(H, p.y + p.h); });
-    return { pos, bus, W, H, ngen: rangs.length };
+    return { pos, bus, dos, W, H, ngen: rangs.length };
   }
 
   /* ---------- parenté ---------- */
@@ -377,7 +447,7 @@ const Logique = (() => {
     nettoie(E); return E;
   }
   const vivant = p => !p.deces && !(annee(p.naissance) && annee(p.naissance) < new Date().getFullYear() - 110);
-  return { uid, annee, cleDate, nom, personne, union, index, descendants, ascendants, visibles, placer, parente, nettoie, trouveUnion, definirParent, versGedcom, deGedcom, versCSV, deCSV, lisCSV, plat, vivant };
+  return { colonnes, directs, uid, annee, cleDate, nom, personne, union, index, descendants, ascendants, visibles, placer, parente, nettoie, trouveUnion, definirParent, versGedcom, deGedcom, versCSV, deCSV, lisCSV, plat, vivant };
 })();
 if (typeof module !== 'undefined') module.exports = Logique;
 
@@ -434,7 +504,7 @@ const Dessin = (() => {
   const L = Logique, F = 'Calibri, Carlito, sans-serif';
   const TRAITS = ['#2f7d4f', '#2b6cb0', '#c2571a', '#8a4fb5', '#b03a5b', '#1f8a8a', '#8a6d1b', '#5a67b8'];
   const TEINTES = ['', '#d5ebd0', '#cfe3f7', '#fde2b8', '#f9d3cd', '#e4d8f5', '#c9ece9', '#fff0a3', '#e6e2da'];
-  const INK = '#13241b', GRIS = '#4c5b52', LARG = { simple: 172, detail: 250 };
+  const INK = '#13241b', GRIS = '#4c5b52', LARG = { simple: 172, detail: 250, ligne: 206 };
   const ctx = document.createElement('canvas').getContext('2d');
   const larg = (t, s, b) => { ctx.font = `${b ? 'bold ' : ''}${s}px ${F}`; return ctx.measureText(t).width; };
   function coupe(t, s, b, w, max) {
@@ -445,7 +515,7 @@ const Dessin = (() => {
   const fonce = (c, k = .62) => { const n = parseInt((c || '#ffffff').slice(1), 16); return '#' + [16, 8, 0].map(i => Math.round((n >> i & 255) * k).toString(16).padStart(2, '0')).join(''); };
   const memo = new Map();
   function carte(p, mode) { // primitives relatives au coin haut gauche
-    mode = p.mode || mode; const cle = [mode, p.prenom, p.nom, p.naissance, p.deces, p.desc, p.photo, p.couleur].join('\u0001'); const v = memo.get(p.id); if (v && v.cle === cle) return v;
+    mode = p.mode || mode; if (mode === 'ligne' && p.photo && 0) mode = 'simple'; const cle = [mode, p.prenom, p.nom, p.naissance, p.deces, p.desc, p.photo, p.couleur].join('\u0001'); const v = memo.get(p.id); if (v && v.cle === cle) return v;
     const T = [], fond = p.couleur || '#ffffff', w = LARG[mode], prenom = p.prenom || (p.nom ? '' : 'Sans nom'); let h;
     const txt = (t, x, y, size, bold, fill = INK, a = 'start') => T.push({ t: 'text', s: t, x, y, size, bold, fill, a });
     if (mode === 'detail') {
@@ -456,6 +526,9 @@ const Dessin = (() => {
       for (const l of coupe(p.nom.toLocaleUpperCase('fr'), 15, 1, tw, 2)) if (l) { txt(l, x, y, 15, 1); y += 17; }
       y += 3; if (p.naissance) { txt('Né' + (p.sexe === 'F' ? 'e' : p.sexe === 'M' ? '' : '(e)') + ' ' + coupe(p.naissance, 14, 0, tw - 30, 1), x, y, 14, 0, GRIS); y += 16; } if (p.deces) { txt('† ' + coupe(p.deces, 14, 0, tw - 14, 1), x, y, 14, 0, GRIS); y += 16; }
       y = Math.max(y - 6, 12 + ph + 6); if (p.desc) { y += 13; for (const l of coupe(p.desc, 14, 0, w - 24, 9)) { txt(l, 12, y, 14, 0); y += 16; } y -= 8; } h = Math.round(y + 8);
+    } else if (mode === 'ligne') { // case compacte des colonnes
+      const a = L.annee(p.naissance) || p.naissance, d = L.annee(p.deces) || p.deces, s = a && d ? `${a} – ${d}` : a ? `${a}` : d ? `† ${d}` : ''; const ws = s ? larg(s, 13, 0) + 8 : 0, n = [prenom, p.nom].filter(Boolean).join(' ');
+      if (larg(n, 14, 1) + ws <= w - 16) { txt(n, 8, 19, 14, 1); if (s) txt(s, 8 + larg(n, 14, 1) + 8, 19, 13, 0, GRIS); h = 27; } else { const lg = coupe(n, 14, 1, w - 16, 2); let y = 18; lg.forEach(l => { txt(l, 8, y, 14, 1); y += 16; }); if (s) { const dl = larg(lg[lg.length - 1], 14, 1); if (lg.length > 1 && dl + ws <= w - 16) txt(s, 8 + dl + 8, y - 16, 13, 0, GRIS); else { txt(s, 8, y, 13, 0, GRIS); y += 16; } } h = y - 7; }
     } else {
       const im = p.photo ? 46 : 0, cx = (w + im) / 2; if (im) T.push({ t: 'img', x: 7, y: 7, w: 41, h: 51, key: p.photo });
       const lg = coupe([prenom, p.nom].filter(Boolean).join(' '), 15.5, 1, w - 20 - im, 2); let y = 21; lg.forEach(l => { txt(l, cx, y, 15.5, 1, INK, 'middle'); y += 17; });
@@ -466,17 +539,23 @@ const Dessin = (() => {
   }
   let cache = {};
   function mise(E, mode, filtre) {
-    const ix = L.index(E), V = L.visibles(E, ix, filtre), t = p => carte(E.personnes[p], mode);
-    const cle = JSON.stringify([E.centre, [...V.vis].map(q => { const p = E.personnes[q]; const c = t(q); return [q, p.parents, p.sexe, L.cleDate(p.naissance), c.w, c.h]; }), Object.values(E.unions).map(u => [u.id, u.a, u.b, u.date, u.ordre])]);
-    if (cache.cle !== cle) cache = { cle, A: L.placer(E, ix, V.vis, t) };
+    const ix = L.index(E), V = L.visibles(E, ix, filtre), col = L.colonnes(E, ix, V.vis), t = p => carte(E.personnes[p], col.dans.has(p) ? (mode === 'detail' ? 'simple' : 'ligne') : mode);
+    const cle = JSON.stringify([E.centre, col.par, [...V.vis].map(q => { const p = E.personnes[q]; const c = t(q); return [q, p.parents, p.sexe, L.cleDate(p.naissance), c.w, c.h]; }), Object.values(E.unions).map(u => [u.id, u.a, u.b, u.date, u.ordre])]);
+    if (cache.cle !== cle) cache = { cle, A: L.placer(E, ix, V.vis, t, col) };
     const pos = {}; for (const q in cache.A.pos) { const a = cache.A.pos[q], p = E.personnes[q]; pos[q] = { ...a, x: a.x + (p.dx || 0), y: a.y + (p.dy || 0) }; }
-    return { E, ix, ...V, pos, bus: cache.A.bus, mode, cartes: Object.fromEntries([...V.vis].map(q => [q, t(q)])) };
+    return { E, ix, ...V, pos, bus: cache.A.bus, dos: cache.A.dos || {}, col, dir: L.directs(E, ix), mode, cartes: Object.fromEntries([...V.vis].map(q => [q, t(q)])) };
   }
   function traits(M) { // liens de couple et de filiation
     const { E, ix, pos, bus } = M, P = [], N = [], us = Object.values(E.unions); let n = 0;
     for (const u of us) {
       const m = [u.a, u.b].filter(q => pos[q]); const k = (ix.enf[u.id] || []).filter(q => pos[q]); const col = TRAITS[n++ % TRAITS.length]; if (!m.length) continue;
-      let ax, ay, bas; const tr = (pts, dash) => P.push({ t: 'path', pts, stroke: col, sw: 1.8, dash });
+      const repliables = (ix.enf[u.id] || []).filter(q => !M.dir.has(q)).length; let ax, ay, bas; const tr = (pts, dash) => P.push({ t: 'path', pts, stroke: col, sw: 1.8, dash });
+      if (M.col.dans.has(m[0])) { // famille à l'intérieur d'une colonne
+        const [h, c] = m.length === 2 ? (pos[m[0]].y <= pos[m[1]].y ? m : [m[1], m[0]]) : m, a = pos[h], b = c && pos[c], z = b || a;
+        if (b) { const x = Math.min(a.x, b.x) - 6, y1 = a.y + a.h / 2, y2 = b.y + b.h / 2; tr([[a.x, y1], [x, y1], [x, y2], [b.x, y2]], u.fin); }
+        if (k.length) { const x = z.x + 12, ys = k.map(q => pos[q].y + pos[q].h / 2); tr([[x, z.y + z.h], [x, Math.max(...ys)]]); k.forEach((q, i) => tr([[x, ys[i]], [pos[q].x, ys[i]]])); }
+        N.push({ u, x: z.x + z.w + 14, y: z.y + z.h / 2, col, replie: M.nU[u.id], enfants: repliables, et: [], interne: true }); continue;
+      }
       if (m.length === 2) {
         let [a, b] = m.map(q => pos[q]); if (a.x > b.x) [a, b] = [b, a]; const mh = Math.min(a.h, b.h) / 2, ya = a.y + mh, yb = b.y + mh, x1 = a.x + a.w, x2 = b.x;
         const gene = Object.entries(pos).some(([q, c]) => !m.includes(q) && c.x < x2 && c.x + c.w > x1 && c.y < Math.max(ya, yb) + 4 && c.y + c.h > Math.min(ya, yb) - 4);
@@ -484,17 +563,18 @@ const Dessin = (() => {
         else { const hub = ix.uns[u.a].length >= ix.uns[u.b].length ? u.a : u.b, h = pos[hub], o = pos[hub === u.a ? u.b : u.a], i = Math.max(1, ix.uns[hub].indexOf(u)); bas = Math.max(a.y + a.h, b.y + b.h) + 6 + i * 6;
           const s = o.x > h.x ? 1 : -1; tr([[h.x + h.w / 2 + s * i * 9, h.y + h.h], [h.x + h.w / 2 + s * i * 9, bas], [o.x + o.w / 2, bas], [o.x + o.w / 2, o.y + o.h]], u.fin); ax = o.x + o.w / 2; ay = bas; }
       } else { const a = pos[m[0]]; const seul = ix.uns[m[0]].length > 1 ? 16 : 0; ax = a.x + a.w / 2 - seul; ay = bas = a.y + a.h; }
-      if (k.length) { const hauts = k.map(q => pos[q].y), mn = Math.min(...hauts); let y = bus[u.id] ?? bas + 20; if (y > mn - 5 || y < bas) y = (bas + mn) / 2;
-        const xs = k.map(q => pos[q].x + pos[q].w / 2); tr([[ax, ay], [ax, y]]); const g = Math.min(ax, ...xs), d = Math.max(ax, ...xs); if (d - g > .5) tr([[g, y], [d, y]]); k.forEach((q, i) => tr([[xs[i], y], [xs[i], pos[q].y]])); }
+      const dos = (M.dos[u.id] || []).map(d => ({ x: d.x, k: d.k.filter(q => pos[q]) })).filter(d => d.k.length), kh = dos.length ? k.filter(q => !dos.some(d => d.k.includes(q))) : k;
+      if (k.length) { const hauts = [...kh, ...dos.map(d => d.k[0])].map(q => pos[q].y), mn = Math.min(...hauts); let y = bus[u.id] ?? bas + 20; if (y > mn - 5 || y < bas) y = (bas + mn) / 2;
+        const xs = [...kh.map(q => pos[q].x + pos[q].w / 2), ...dos.map(d => d.x)]; tr([[ax, ay], [ax, y]]); const g = Math.min(ax, ...xs), d = Math.max(ax, ...xs); if (d - g > .5) tr([[g, y], [d, y]]); kh.forEach((q, i) => tr([[xs[i], y], [xs[i], pos[q].y]])); for (const d of dos) { const ys = d.k.map(q => pos[q].y + pos[q].h / 2); tr([[d.x, y], [d.x, Math.max(...ys)]]); d.k.forEach((q, i) => tr([[d.x, ys[i]], [pos[q].x, ys[i]]])); } }
       const rang = m.map(q => ix.uns[q].length > 1 ? ix.uns[q].indexOf(u) + 1 : 0).find(Boolean), et = [rang ? (rang === 1 ? '1er' : rang + 'e') : '', L.annee(u.date) || ''].filter(Boolean);
-      N.push({ u, x: ax, y: ay, col, replie: M.nU[u.id], enfants: (ix.enf[u.id] || []).length, et: m.length === 2 ? et : [] });
+      N.push({ u, x: ax, y: ay, col, replie: M.nU[u.id], enfants: repliables, vert: M.col.par[u.id] ? 'v' : M.col.possible[u.id] ? 'h' : '', et: m.length === 2 ? et : [] });
     }
     return { P, N };
   }
   function scene(M) { // tout, hors commandes d'écran
     const { P, N } = traits(M), S = [...P];
     for (const q in M.pos) { const p = M.pos[q]; for (const o of M.cartes[q].T) S.push({ ...o, x: o.x + p.x, y: o.y + p.y }); }
-    for (const n of N) { n.et.forEach((s, i) => S.push({ t: 'text', s: String(s), x: n.x, y: n.y - 5 - (n.et.length - 1 - i) * 13, size: 13, bold: 1, fill: n.col, a: 'middle' })); if (n.replie) S.push({ t: 'text', s: `+ ${n.replie} non affiché${n.replie > 1 ? 's' : ''}`, x: n.x, y: n.y + 26, size: 13, fill: n.col, a: 'middle' }); }
+    for (const n of N) { n.et.forEach((s, i) => S.push({ t: 'text', s: String(s), x: n.x, y: n.y - 5 - (n.et.length - 1 - i) * 13, size: 13, bold: 1, fill: n.col, a: 'middle' })); if (n.replie) S.push({ t: 'text', s: `+ ${n.replie} non affiché${n.replie > 1 ? 's' : ''}`, x: n.interne ? n.x - 8 : n.x, y: n.interne ? n.y + 5 : n.y + 26, size: 13, fill: n.col, a: n.interne ? 'start' : 'middle' }); }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const v = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
     for (const o of S) { if (o.t === 'path') o.pts.forEach(p => v(...p)); else if (o.t !== 'text') { v(o.x, o.y); v(o.x + o.w, o.y + o.h); } else { const w = larg(o.s, o.size, o.bold) * (o.a === 'middle' ? .5 : 1); v(o.x - (o.a === 'middle' ? w : 0), o.y - o.size); v(o.x + w, o.y + 3); } }
     return { S, x: x0 - 4, y: y0 - 4, w: x1 - x0 + 8, h: y1 - y0 + 8 };
@@ -570,9 +650,10 @@ const etat = t => $('etat').textContent = t;
 const trie = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v);
 
 /* ---------- état, annulation ---------- */
-const cliche = () => { const c = { 'arbre/infos': trie({ titre: E.titre, centre: E.centre }) }; for (const p of Object.values(E.personnes)) c['personnes/' + p.id] = trie(p); for (const u of Object.values(E.unions)) c['unions/' + u.id] = trie(u); return c; };
+const DISPO = /^(ligne|loin|tous)$/;
+const cliche = () => { const c = { 'arbre/infos': trie({ titre: E.titre, centre: E.centre, ...(E.cousins ? { cousins: E.cousins } : {}) }) }; for (const p of Object.values(E.personnes)) c['personnes/' + p.id] = trie(p); for (const u of Object.values(E.unions)) c['unions/' + u.id] = trie(u); return c; };
 let avant = {}, serveur = {}, pile = [], retour = [], dernier = null;
-const pose = (k, j) => { const [t, id] = k.split('/'); if (t === 'arbre') { if (j) { const o = JSON.parse(j); E.titre = String(o.titre || ''); E.centre = String(o.centre || ''); } } else if (j) E[t][id] = JSON.parse(j); else delete E[t][id]; };
+const pose = (k, j) => { const [t, id] = k.split('/'); if (t === 'arbre') { if (j) { const o = JSON.parse(j); E.titre = String(o.titre || ''); E.centre = String(o.centre || ''); E.cousins = DISPO.test(o.cousins) ? o.cousins : ''; } } else if (j) E[t][id] = JSON.parse(j); else delete E[t][id]; };
 function valide(fusion) { // à appeler après chaque modification
   if (lecture) return; const c = cliche(), d = []; for (const k of new Set([...Object.keys(c), ...Object.keys(avant)])) if (c[k] !== avant[k]) d.push([k, avant[k], c[k]]);
   if (!d.length) return; const ok = fusion && dernier && dernier.f === fusion && Date.now() - dernier.t < 1500 && pile.length;
@@ -610,10 +691,10 @@ function ecoute() { // données partagées entre appareils
 }
 function quitteDemo() { demo = false; $('bandeau').hidden = true; E = { titre: '', centre: '', personnes: {}, unions: {} }; for (const k in serveur) pose(k, serveur[k]); avant = { ...serveur }; pile = []; retour = []; sel = ''; demarre(); }
 function montreExemple() { demo = true; E = familleExemple(); avant = cliche(); $('bandeau').hidden = false; etat(''); demarre(); }
-function remplace(N, ph = {}) { const annulable = !demo; demo = false; $('bandeau').hidden = true; if (!annulable) { avant = {}; } E = { titre: String(N.titre || 'Ma famille'), centre: String(N.centre || ''), personnes: {}, unions: {} };
+function remplace(N, ph = {}) { const annulable = !demo; demo = false; $('bandeau').hidden = true; if (!annulable) { avant = {}; } E = { titre: String(N.titre || 'Ma famille'), centre: String(N.centre || ''), cousins: DISPO.test(N.cousins) ? N.cousins : '', personnes: {}, unions: {} };
   const ch = (v, n) => String(v ?? '').slice(0, n), num = v => Number.isFinite(+v) ? +v : 0, bon = v => /^[\w-]{1,80}$/.test(v || '') ? v : '';
-  for (const p of Object.values(N.personnes || {})) if (bon(p.id)) E.personnes[p.id] = L.personne({ id: p.id, prenom: ch(p.prenom, 200), nom: ch(p.nom, 200), sexe: /^[MF]$/.test(p.sexe) ? p.sexe : '', naissance: ch(p.naissance, 60), deces: ch(p.deces, 60), desc: ch(p.desc, 4000), photo: bon(p.photo), couleur: /^#[0-9a-f]{6}$/i.test(p.couleur) ? p.couleur : '', dx: num(p.dx), dy: num(p.dy), mode: /^(simple|detail)$/.test(p.mode) ? p.mode : '', repA: !!p.repA, parents: bon(p.parents) });
-  for (const u of Object.values(N.unions || {})) if (bon(u.id)) E.unions[u.id] = L.union({ id: u.id, a: bon(u.a), b: bon(u.b), date: ch(u.date, 60), fin: !!u.fin, rep: !!u.rep, ordre: num(u.ordre) });
+  for (const p of Object.values(N.personnes || {})) if (bon(p.id)) E.personnes[p.id] = L.personne({ id: p.id, prenom: ch(p.prenom, 200), nom: ch(p.nom, 200), sexe: /^[MF]$/.test(p.sexe) ? p.sexe : '', naissance: ch(p.naissance, 60), deces: ch(p.deces, 60), desc: ch(p.desc, 4000), photo: bon(p.photo), couleur: /^#[0-9a-f]{6}$/i.test(p.couleur) ? p.couleur : '', dx: num(p.dx), dy: num(p.dy), mode: /^(simple|detail)$/.test(p.mode) ? p.mode : '', rang: /^(proche|loin)$/.test(p.rang) ? p.rang : '', repA: !!p.repA, parents: bon(p.parents) });
+  for (const u of Object.values(N.unions || {})) if (bon(u.id)) E.unions[u.id] = L.union({ id: u.id, a: bon(u.a), b: bon(u.b), date: ch(u.date, 60), fin: !!u.fin, rep: !!u.rep, vert: /^[vh]$/.test(u.vert) ? u.vert : '', ordre: num(u.ordre) });
   for (const k in ph) if (bon(k) && /^data:image\/(jpeg|png|webp);base64,/.test(ph[k])) photos[k] = ph[k];
   L.nettoie(E); sel = ''; valide(); if (!annulable) pile = []; demarre(); }
 
@@ -626,10 +707,11 @@ function dessine() {
 }
 function lignes() {
   const { P, N } = D.traits(M); $('gl').innerHTML = P.map(o => D.svg(o)).join('');
-  const rond = (x, y, col, t, a) => `<g class="b" ${a} role="button"><circle cx="${x}" cy="${y}" r="21" fill="transparent"/><rect class="f" x="${x - (t.length > 1 ? 17 : ERR)}" y="${y - ERR}" width="${t.length > 1 ? 34 : 2 * ERR}" height="${2 * ERR}" rx="${ERR}" stroke="${col}" stroke-width="2"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" fill="${col}">${t}</text></g>`;
-  let b = ''; for (const n of N) { const bas = n.et.length || M.pos[n.u.a] && M.pos[n.u.b] ? n.y + 16 : n.y + 13;
+  const rond = (x, y, col, t, a) => `<g class="b" ${a} role="button"><circle cx="${x}" cy="${y}" r="${t === '−' ? 15 : 21}" fill="transparent"/><rect class="f" x="${x - (t.length > 1 ? 17 : ERR)}" y="${y - ERR}" width="${t.length > 1 ? 34 : 2 * ERR}" height="${2 * ERR}" rx="${ERR}" stroke="${col}" stroke-width="2"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" fill="${col}">${t}</text></g>`;
+  let b = ''; for (const n of N) { const bas = n.interne ? n.y : n.et.length || M.pos[n.u.a] && M.pos[n.u.b] ? n.y + 16 : n.y + 13;
     n.et.forEach((s, i) => b += `<text class="et" x="${n.x}" y="${n.y - 6 - (n.et.length - 1 - i) * 13}" text-anchor="middle" fill="${n.col}">${s}</text>`);
-    if (n.enfants && filtre !== 'asc') b += rond(n.x, bas, n.col, n.replie ? '+' + n.replie : '−', `data-u="${esc(n.u.id)}" aria-label="${n.replie ? 'Développer' : 'Réduire'} cette descendance"`); }
+    if (n.enfants && filtre !== 'asc') b += rond(n.x, bas, n.col, n.replie ? '+' + n.replie : '−', `data-u="${esc(n.u.id)}" aria-label="${n.replie ? 'Développer' : 'Réduire'} les branches de côté"`);
+    if (n.vert && !n.replie && filtre !== 'asc') { const x = n.x, y = bas + 25, v = n.vert === 'v'; b += `<g class="b" data-v="${esc(n.u.id)}" role="button" aria-label="${v ? 'Remettre ces familles en ligne' : 'Mettre ces familles en colonne'}"><title>${v ? 'Remettre ces familles en ligne' : 'Mettre ces familles en colonne'}</title><circle cx="${x}" cy="${y + 4}" r="15" fill="transparent"/><rect class="f" x="${x - ERR}" y="${y - ERR}" width="${2 * ERR}" height="${2 * ERR}" rx="5" stroke="${n.col}" stroke-width="2"/><path d="${v ? `M${x - 6} ${y}h12M${x - 5} ${y}v5M${x} ${y}v5M${x + 5} ${y}v5` : `M${x - 4} ${y - 6}v12M${x - 4} ${y - 4}h8M${x - 4} ${y + 1}h8M${x - 4} ${y + 6}h8`}" fill="none" stroke="${n.col}" stroke-width="2"/></g>`; } }
   if (filtre !== 'desc') for (const q in M.pos) if (M.ix.parents(q).length && (M.nA[q] || q === sel)) { const p = M.pos[q]; b += rond(p.x + p.w / 2, p.y - 13, '#4c5b52', M.nA[q] ? '+' + M.nA[q] : '−', `data-a="${esc(q)}" aria-label="${M.nA[q] ? 'Développer' : 'Réduire'} les ascendants"`); }
   $('gb').innerHTML = b;
 }
@@ -655,11 +737,11 @@ toile.addEventListener('pointermove', e => {
   else { T.x = glisse.t.x + dx; T.y = glisse.t.y + dy; applique(); }
 });
 function finGlisse(abandon) { const g = glisse; glisse = null; toile.classList.remove('tire'); if (!g) return; if (g.g) { valide(); dessine(); } else if (!g.bouge && !abandon) {
-  if (g.b) { if (g.b.dataset.u) bascule('u', g.b.dataset.u); else bascule('a', g.b.dataset.a); } else if (g.id) choisit(g.id); else if (sel) choisit(''); } }
+  if (g.b) { if (g.b.dataset.u) bascule('u', g.b.dataset.u); else if (g.b.dataset.v) bascule('v', g.b.dataset.v); else bascule('a', g.b.dataset.a); } else if (g.id) choisit(g.id); else if (sel) choisit(''); } }
 for (const t of ['pointerup', 'pointercancel']) toile.addEventListener(t, e => { doigts.delete(e.pointerId); if (pince) { if (doigts.size < 2) pince = null; } else finGlisse(t === 'pointercancel'); });
 toile.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = local(e); if (e.shiftKey && !e.ctrlKey) { T.x -= e.deltaY || e.deltaX; applique(); } else zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0016) * (e.ctrlKey ? 4 : 1)), x, y); }, { passive: false });
 function bascule(t, id) { // la case touchée reste au même endroit de l'écran
-  const o = t === 'u' ? E.unions[id] : E.personnes[id], rep = t === 'u' ? [o.a, o.b].find(q => M.pos[q]) : id, a = M.pos[rep]; if (t === 'u') o.rep = !o.rep; else o.repA = !o.repA; valide(); dessine(); const b = M.pos[rep]; if (a && b) { T.x += (a.x - b.x) * T.k; T.y += (a.y - b.y) * T.k; applique(); } if (sel) fiche(); }
+  const o = t !== 'a' ? E.unions[id] : E.personnes[id], rep = t !== 'a' ? [o.a, o.b].find(q => M.pos[q]) : id, a = M.pos[rep]; if (t === 'u') o.rep = !o.rep; else if (t === 'v') o.vert = M.col.par[id] && o.vert !== 'h' ? 'h' : 'v'; else o.repA = !o.repA; valide(); dessine(); const b = M.pos[rep]; if (a && b) { T.x += (a.x - b.x) * T.k; T.y += (a.y - b.y) * T.k; applique(); } if (sel) fiche(); }
 function choisit(id, va) { sel = id; if (vue === 'arbre') { dessine(); const large = $('fiche').hidden; fiche(); if (id && (va || (large && !visible(id)))) { if (!M.pos[id]) { deplie(id); } vaVers(id, va ? undefined : T.k); } } else { fiche(); $('tableau').querySelectorAll('tr').forEach(r => r.classList.toggle('sel', r.dataset.id === id)); if (va) $('tableau').querySelector('tr.sel')?.scrollIntoView({ block: 'center' }); } }
 const visible = id => { const p = M.pos[id], r = $('scene').getBoundingClientRect(); return p && p.x * T.k + T.x > 0 && (p.x + p.w) * T.k + T.x < r.width && (p.y + p.h) * T.k + T.y < r.height && p.y * T.k + T.y > 0; };
 function deplie(id) { filtre = $('filtre').value = 'tout'; for (const o of [...Object.values(E.unions).map(u => [u, 'rep']), ...Object.values(E.personnes).map(p => [p, 'repA'])]) if (o[0][o[1]]) { const V = L.visibles(E, M.ix, 'tout'); if (V.vis.has(id)) break; o[0][o[1]] = false; } valide(); dessine(); }
@@ -677,11 +759,12 @@ function fiche() {
   <div class="deux"><label class="l">Prénom<input id="f_prenom" data-c="prenom" value="${esc(p.prenom)}" autocomplete="off"></label><label class="l">Nom<input id="f_nom" data-c="nom" value="${esc(p.nom)}" autocomplete="off"></label>
   <label class="l">Date de naissance<input id="f_naissance" data-c="naissance" value="${esc(p.naissance)}" placeholder="12/03/1902 ou 1902" autocomplete="off"></label><label class="l">Date de décès<input id="f_deces" data-c="deces" value="${esc(p.deces)}" autocomplete="off"></label></div>
   <label class="l">Sexe<select id="f_sexe" data-c="sexe"><option value="">Non précisé</option><option value="F"${p.sexe === 'F' ? ' selected' : ''}>Femme</option><option value="M"${p.sexe === 'M' ? ' selected' : ''}>Homme</option></select></label>
+  ${L.directs(E, ix).has(sel) ? '<p class="note" style="margin:10px 0 0">Lignée directe : toujours affichée en ligne.</p>' : `<div class="rang" style="gap:6px 18px" role="group" aria-label="Place dans l’arbre"><label class="coche"><input type="checkbox" id="r_proche" data-r="proche"${p.rang === 'proche' ? ' checked' : ''}>Parent proche <span class="note">(en ligne)</span></label><label class="coche"><input type="checkbox" id="r_loin" data-r="loin"${p.rang === 'loin' ? ' checked' : ''}>Cousin éloigné <span class="note">(en colonne)</span></label></div>`}
   <label class="l">Description <span id="nph"></span><textarea id="f_desc" data-c="desc">${esc(p.desc)}</textarea></label>`;
   f.innerHTML = tete + corps + `<h3>Parents</h3>${pa(0)}${pa(1)}${!lecture || fr.length + demi.length ? '<h3>Frères et sœurs</h3>' : ''}${fr.map(q => bt(q)).join('')}${demi.map(q => bt(q, ' <span class="note">demi</span>')).join('')}${lecture ? '' : u ? '<button data-frere>+ Frère ou sœur</button>' : '<p class="note">Ajoutez d’abord un parent.</p>'}
   <h3>Couples et enfants</h3>${ix.uns[sel].map(v => { const c = ix.conjoint(v, sel); return `<div class="fam">${c ? `<div class="pers"><button data-va="${esc(c)}"><b>${esc(nom(E.personnes[c]))}</b></button></div>` : `<p class="note">Autre parent non précisé</p>${lecture ? '' : `<button data-autre="${v.id}">+ Autre parent</button>`}`}
     ${lecture ? (v.date ? `<p class="note">Union : ${esc(v.date)}${v.fin ? ', séparés' : ''}</p>` : '') : c ? `<div class="ligne"><input type="text" id="u_${v.id}" data-ud="${v.id}" value="${esc(v.date)}" placeholder="Date d’union" aria-label="Date d’union" autocomplete="off"><label><input type="checkbox" id="s_${v.id}" data-uf="${v.id}"${v.fin ? ' checked' : ''}>Séparés</label></div>` : ''}
-    ${ix.enf[v.id].map(q => bt(q)).join('')}${lecture ? '' : `<button data-enf="${v.id}">+ Enfant</button>`}</div>`; }).join('')}
+    ${ix.enf[v.id].map(q => bt(q)).join('')}${!lecture && ix.enf[v.id].length ? `<label class="l" style="margin:4px 0 8px">Enfants et petits-enfants (hors lignée directe)<select id="v_${v.id}" data-uv="${v.id}"><option value="">Selon le réglage général</option><option value="v"${v.vert === 'v' ? ' selected' : ''}>En colonne, à la verticale</option><option value="h"${v.vert === 'h' ? ' selected' : ''}>En ligne, à l’horizontale</option></select></label>` : ''}${lecture ? '' : `<button data-enf="${v.id}">+ Enfant</button>`}</div>`; }).join('')}
   ${lecture ? '' : `<div class="rang"><button data-conj>+ ${ix.uns[sel].some(v => ix.conjoint(v, sel)) ? 'Remariage ou autre union' : 'Conjoint(e)'}</button>${ix.uns[sel].length ? '' : '<button data-enf="">+ Enfant</button>'}</div>
   <h3>Couleur de la case</h3><div class="teintes">${D.TEINTES.map(c => `<button data-t="${c}" aria-pressed="${p.couleur === c}" aria-label="${c ? 'Couleur ' + c : 'Blanc'}" style="background:${c || '#fff'}"></button>`).join('')}<input type="color" id="f_coul" value="${p.couleur || '#ffffff'}" aria-label="Autre couleur" style="width:48px;min-height:40px;padding:3px"></div>
   <div class="rang"><button data-etend="desc">Étendre à la descendance</button><button data-etend="asc">Étendre à la famille d’origine</button></div>
@@ -691,7 +774,7 @@ function fiche() {
 }
 const compte = () => { const n = $('nph'); if (n) { const c = phrases($('f_desc').value); n.textContent = `(${c} sur 3 phrases)`; n.style.color = c > 3 ? 'var(--vif)' : ''; } };
 $('fiche').addEventListener('input', e => { const p = E.personnes[sel], c = e.target.dataset.c; if (!p) return; if (c) { p[c] = e.target.value; compte(); valide(sel + c); clearTimeout(fiche.t); fiche.t = setTimeout(() => { vue === 'arbre' ? dessine() : tableau(); }, 200); } else if (e.target.id === 'f_coul') { p.couleur = e.target.value; valide(sel + 'coul'); redessine(); } });
-$('fiche').addEventListener('change', e => { const p = E.personnes[sel], d = e.target.dataset; if (!p) return; if (d.c) { fiche.t && clearTimeout(fiche.t); if (e.target.matches('select')) fiche(); else $('fiche').querySelector('h2').textContent = nom(p); redessine(); } if (d.ud) { E.unions[d.ud].date = e.target.value.trim(); valide(); redessine(); } if (d.uf) { E.unions[d.uf].fin = e.target.checked; valide(); redessine(); } if (e.target.id === 'f_mode') { p.mode = e.target.value; valide(); redessine(); } });
+$('fiche').addEventListener('change', e => { const p = E.personnes[sel], d = e.target.dataset; if (!p) return; if (d.c) { fiche.t && clearTimeout(fiche.t); if (e.target.matches('select')) fiche(); else $('fiche').querySelector('h2').textContent = nom(p); redessine(); } if (d.ud) { E.unions[d.ud].date = e.target.value.trim(); valide(); redessine(); } if (d.r) { p.rang = e.target.checked ? d.r : ''; valide(); redessine(); fiche(); if (vue === 'arbre' && !visible(sel)) vaVers(sel, T.k); } if (d.uv) { E.unions[d.uv].vert = e.target.value; valide(); redessine(); } if (d.uf) { E.unions[d.uf].fin = e.target.checked; valide(); redessine(); } if (e.target.id === 'f_mode') { p.mode = e.target.value; valide(); redessine(); } });
 $('fiche').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const p = E.personnes[sel], d = b.dataset, ix = L.index(E);
   if (d.va) return choisit(d.va, true); if (b.id === 'ferme') return choisit(''); if (lecture) return;
@@ -735,15 +818,15 @@ $('fPhoto').onchange = async e => { const f = e.target.files[0], id = e.target.d
 const cacheP = {}; async function donneesPhoto(k) { if (photos[k]) { if (photos[k].startsWith('data:image/jpeg')) return photos[k]; } if (k in cacheP) return cacheP[k]; try { const i = new Image(); i.src = urlPhoto(k); await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); return cacheP[k] = c.toDataURL('image/jpeg', .86); } catch { return cacheP[k] = null; } }
 
 /* ---------- tableau ---------- */
-const COLS = [['prenom', 'Prénom', 140], ['nom', 'Nom', 140], ['naissance', 'Naissance', 115], ['deces', 'Décès', 115], ['sexe', 'Sexe', 90], ['p0', 'Père', 150], ['p1', 'Mère', 150], ['conj', 'Conjoint(e)s', 170], ['desc', 'Description', 330], ['lien', 'Lien de parenté', 170], ['couleur', 'Couleur', 70]], TXT = ['prenom', 'nom', 'naissance', 'deces'];
+const COLS = [['prenom', 'Prénom', 140], ['nom', 'Nom', 140], ['naissance', 'Naissance', 115], ['deces', 'Décès', 115], ['sexe', 'Sexe', 90], ['p0', 'Père', 150], ['p1', 'Mère', 150], ['conj', 'Conjoint(e)s', 170], ['desc', 'Description', 330], ['lien', 'Lien de parenté', 170], ['rang', 'Place dans l’arbre', 165], ['couleur', 'Couleur', 70]], TXT = ['prenom', 'nom', 'naissance', 'deces'];
 function tableau() {
-  const ix = L.index(E), li = L.parente(E, ix, E.centre), n = q => q ? nom(E.personnes[q]) : ''; const lg = Object.values(E.personnes).map(p => { const u = E.unions[p.parents]; return { p, p0: u?.a || '', p1: u?.b || '', conj: ix.uns[p.id].map(v => ix.conjoint(v, p.id)).filter(Boolean), lien: li(p.id) }; });
+  const ix = L.index(E), dir = L.directs(E, ix), li = L.parente(E, ix, E.centre), n = q => q ? nom(E.personnes[q]) : ''; const lg = Object.values(E.personnes).map(p => { const u = E.unions[p.parents]; return { p, p0: u?.a || '', p1: u?.b || '', conj: ix.uns[p.id].map(v => ix.conjoint(v, p.id)).filter(Boolean), lien: li(p.id) }; });
   const v = l => { const c = tri[0]; return c === 'naissance' || c === 'deces' ? L.cleDate(l.p[c]) : c === 'p0' || c === 'p1' ? n(l[c]) : c === 'conj' ? l.conj.map(n).join() : c === 'lien' ? l.lien : l.p[c] || ''; };
   if (tri[0]) lg.sort((a, b) => { const x = v(a), y = v(b); return (typeof x === 'number' ? x - y : x === '' ? (y === '' ? 0 : 1) : y === '' ? -1 : x.localeCompare(y, 'fr')) * tri[1]; });
   const ro = lecture ? ' readonly' : '', fx = lg.length < 250 ? ' fixe' : '', s = $('tableau'), top = s.scrollTop, gau = s.scrollLeft;
   s.innerHTML = `<table><thead><tr><th style="width:58px"></th><th style="width:84px"><button disabled style="opacity:1">Photo</button></th>${COLS.map(([c, t, w]) => `<th class="${c === 'prenom' ? fx : ''}" style="width:${w}px" aria-sort="${tri[0] === c ? (tri[1] > 0 ? 'ascending' : 'descending') : 'none'}"><button data-tri="${c}">${t}${tri[0] === c ? (tri[1] > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')}</tr></thead><tbody>${lg.map(l => { const p = l.p, src = p.photo && urlPhoto(p.photo);
     const lien = (q, i) => lecture ? `<div class="lien">${esc(n(q))}</div>` : `<button data-pp="${i}" class="${q ? '' : 'vide'}">${q ? esc(n(q)) : 'Choisir'}</button>`;
-    return `<tr data-id="${esc(p.id)}" class="${p.id === sel ? 'sel' : ''}"><td><button class="ph" data-ouvre aria-label="Ouvrir la fiche de ${esc(nom(p))}">Fiche</button></td><td>${lecture ? (src ? `<div class="ph"><img src="${esc(src)}" alt="" loading="lazy"></div>` : '') : `<button class="ph" data-photo aria-label="${src ? 'Changer' : 'Ajouter'} la photo de ${esc(nom(p))}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : '+ Photo'}</button>`}</td>` + TXT.map(c => `<td class="${c === 'prenom' ? fx : ''}"><input data-c="${c}" value="${esc(p[c])}" aria-label="${c}"${ro} autocomplete="off"></td>`).join('') + `<td>${lecture ? `<div class="lien">${p.sexe}</div>` : `<select data-c="sexe" aria-label="Sexe"><option value=""></option><option${p.sexe === 'F' ? ' selected' : ''}>F</option><option${p.sexe === 'M' ? ' selected' : ''}>M</option></select>`}</td><td>${lien(l.p0, 0)}</td><td>${lien(l.p1, 1)}</td><td><button data-ouvre class="${l.conj.length ? '' : 'vide'}">${esc(l.conj.map(n).join(', ')) || (lecture ? '' : 'Ajouter')}</button></td><td><textarea data-c="desc" aria-label="Description"${ro}>${esc(p.desc)}</textarea></td><td><div class="lien">${esc(l.lien)}</div></td><td style="text-align:center"><span class="past" style="background:${p.couleur || '#fff'}"></span></td></tr>`; }).join('')}</tbody></table>${lecture ? '' : '<button id="ajoutL" class="fort">Ajouter une personne</button>'}`;
+    return `<tr data-id="${esc(p.id)}" class="${p.id === sel ? 'sel' : ''}"><td><button class="ph" data-ouvre aria-label="Ouvrir la fiche de ${esc(nom(p))}">Fiche</button></td><td>${lecture ? (src ? `<div class="ph"><img src="${esc(src)}" alt="" loading="lazy"></div>` : '') : `<button class="ph" data-photo aria-label="${src ? 'Changer' : 'Ajouter'} la photo de ${esc(nom(p))}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : '+ Photo'}</button>`}</td>` + TXT.map(c => `<td class="${c === 'prenom' ? fx : ''}"><input data-c="${c}" value="${esc(p[c])}" aria-label="${c}"${ro} autocomplete="off"></td>`).join('') + `<td>${lecture ? `<div class="lien">${p.sexe}</div>` : `<select data-c="sexe" aria-label="Sexe"><option value=""></option><option${p.sexe === 'F' ? ' selected' : ''}>F</option><option${p.sexe === 'M' ? ' selected' : ''}>M</option></select>`}</td><td>${lien(l.p0, 0)}</td><td>${lien(l.p1, 1)}</td><td><button data-ouvre class="${l.conj.length ? '' : 'vide'}">${esc(l.conj.map(n).join(', ')) || (lecture ? '' : 'Ajouter')}</button></td><td><textarea data-c="desc" aria-label="Description"${ro}>${esc(p.desc)}</textarea></td><td><div class="lien">${esc(l.lien)}</div></td><td>${dir.has(p.id) ? '<div class="lien">Lignée directe</div>' : lecture ? `<div class="lien">${{ proche: 'Parent proche', loin: 'Cousin éloigné' }[p.rang] || ''}</div>` : `<select data-c="rang" aria-label="Place dans l’arbre"><option value="">Automatique</option><option value="proche"${p.rang === 'proche' ? ' selected' : ''}>Parent proche</option><option value="loin"${p.rang === 'loin' ? ' selected' : ''}>Cousin éloigné</option></select>`}</td><td style="text-align:center"><span class="past" style="background:${p.couleur || '#fff'}"></span></td></tr>`; }).join('')}</tbody></table>${lecture ? '' : '<button id="ajoutL" class="fort">Ajouter une personne</button>'}`;
   s.scrollTop = top; s.scrollLeft = gau;
 }
 const TB = $('tableau'), ligne = el => E.personnes[el.closest('tr')?.dataset.id];
@@ -765,7 +848,8 @@ function apercu() {
   $('iPlan').disabled = f.total < 2;
   $('apercu').innerHTML = `<svg viewBox="-2 -2 ${f.tw + 4} ${f.th + 4}">${f.F.map(q => `<rect x="${q.x}" y="${q.y}" width="${f.uw}" height="${f.uh}" fill="${q.n ? '#fff' : '#ffffff40'}"/>`).join('')}<g transform="translate(${f.ox} ${f.oy}) scale(${f.k})">${sc.S.map(s => D.svg(s, urlPhoto)).join('')}</g>${f.F.map(q => { const w = q.c < f.nc - 1 ? f.uw - D.COLLE : f.uw, h = q.l < f.nl - 1 ? f.uh - D.COLLE : f.uh, t = Math.max(8, f.tw / 38); return `<rect x="${q.x}" y="${q.y}" width="${w}" height="${h}" fill="none" stroke="#c8432b" stroke-width="${f.tw / 500}" stroke-dasharray="${f.tw / 120}"/>` + (q.n ? `<rect x="${q.x}" y="${q.y}" width="${t * 1.5}" height="${t * 1.2}" fill="#17402f"/><text x="${q.x + t * .75}" y="${q.y + t * .92}" font-size="${t * .9}" font-weight="700" fill="#fff" text-anchor="middle">${q.nom}</text>` : ''); }).join('')}</svg>`;
 }
-function ouvreImp() { if (!Object.keys(E.personnes).length) return dis('Ajoutez d’abord une personne.'); M = D.mise(E, mode, filtre); sc = D.scene(M); if (!ouvreImp.v) { ouvreImp.v = 1; $('cols').value = Math.min(12, Math.max(1, Math.ceil((sc.w * .19 - 8) / 269))); } apercu(); $('dImp').showModal(); }
+const largeur = () => $('cols').value = Math.min(12, Math.max(1, Math.ceil((sc.w * .17 - 8) / ($('sPor').checked ? 182 : 269)))); // noms à environ 7,5 points
+function ouvreImp() { if (!Object.keys(E.personnes).length) return dis('Ajoutez d’abord une personne.'); M = D.mise(E, mode, filtre); sc = D.scene(M); if (ouvreImp.v !== sc.w) { ouvreImp.v = sc.w; largeur(); } apercu(); $('dImp').showModal(); }
 for (const i of ['cols', 'sPay', 'sPor']) $(i).addEventListener('input', apercu);
 const nomFic = x => (E.titre || 'Arbre').replace(/[^\p{L}\d ._-]/gu, '').trim().slice(0, 60) + x;
 $('faitPdf').onclick = async () => { const b = $('faitPdf'); if (!window.jspdf) return dis('Le module PDF se charge encore, réessayez dans un instant.'); b.disabled = true; b.textContent = 'Création…'; await new Promise(r => setTimeout(r, 30));
@@ -828,8 +912,11 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { menu(false); $('qr'
 $('imprimer').onclick = ouvreImp; $('commence').onclick = nouveau; $('bImport').onclick = ouvreSauvegarde;
 $('zp').onclick = () => zoom(1.25); $('zm').onclick = () => zoom(.8); $('ajuste').onclick = ajuste;
 $('mode').onchange = e => { mode = e.target.value; dessine(); ajuste(); try { localStorage.setItem('arbre-cases', mode); } catch {} }; $('filtre').onchange = e => { filtre = e.target.value; dessine(); ajuste(); };
+const regleCousins = v => { E.cousins = v; valide(); $('cousins').value = $('iCousins').value = v; dessine(); };
+$('cousins').onchange = e => { regleCousins(e.target.value); ajuste(); };
+$('iCousins').onchange = e => { regleCousins(e.target.value); sc = D.scene(M); ouvreImp.v = sc.w; largeur(); apercu(); };
 $('replace').onclick = () => { for (const p of Object.values(E.personnes)) p.dx = p.dy = 0; valide(); dessine(); ajuste(); };
-function tout() { $('titre').value = E.titre; if (vue === 'arbre') dessine(); else tableau(); fiche(); }
+function tout() { $('titre').value = E.titre; $('cousins').value = $('iCousins').value = E.cousins || 'loin'; if (vue === 'arbre') dessine(); else tableau(); fiche(); }
 function demarre() { tout(); requestAnimationFrame(() => { if (vue === 'arbre') { ajuste(); if (T.k < .42 && E.centre) vaVers(E.centre, innerWidth < 760 ? .7 : .6); } }); }
 
 /* ---------- démarrage ---------- */
@@ -837,7 +924,7 @@ function demarre() { tout(); requestAnimationFrame(() => { if (vue === 'arbre') 
   for (const [w, b] of [['400', 'normal'], ['700', 'bold']]) try { const f = new FontFace('Carlito', `url(data:font/ttf;base64,${POLICES[b]})`, { weight: w }); await f.load(); document.fonts.add(f); } catch {}
   try { vue = localStorage.getItem('arbre-vue') === 'tableau' ? 'tableau' : 'arbre'; mode = localStorage.getItem('arbre-cases') === 'detail' ? 'detail' : 'simple'; } catch {} if (lecture) vue = 'arbre'; $('mode').value = mode;
   $('scene').hidden = vue !== 'arbre'; $('tableau').hidden = vue === 'arbre'; $('vArbre').setAttribute('aria-pressed', vue === 'arbre'); $('vTab').setAttribute('aria-pressed', vue !== 'arbre');
-  if (lecture) { document.querySelectorAll('.edit').forEach(e => e.hidden = true); $('titre').readOnly = true; photos = FIGE.photos || {}; const { photos: _, ...x } = FIGE; E = { titre: x.titre || '', centre: x.centre, personnes: x.personnes, unions: x.unions }; etat('Consultation seule'); return demarre(); }
+  if (lecture) { document.querySelectorAll('.edit').forEach(e => e.hidden = true); $('titre').readOnly = true; photos = FIGE.photos || {}; const { photos: _, ...x } = FIGE; E = { titre: x.titre || '', centre: x.centre, cousins: x.cousins || '', personnes: x.personnes, unions: x.unions }; etat('Consultation seule'); return demarre(); }
   if (artefact) { etat('Chargement…'); const [a, b] = await Promise.all([window.claude.use('db'), window.claude.use('assets')]); db = a; depot = b; if (db) return ecoute(); }
   try { const r = await idb('readonly', s => s.get('arbre')); pret = true; if (r?.E && Object.keys(r.E.personnes).length) { E = r.E; photos = r.photos || {}; avant = cliche(); etat('Enregistré sur cet appareil'); return demarre(); } } catch (e) { console.error(e); }
   pret = true; montreExemple();

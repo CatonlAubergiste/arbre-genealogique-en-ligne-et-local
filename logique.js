@@ -13,8 +13,8 @@ const Logique = (() => {
     return a * 10000 + m * 100 + j;
   }
   const nom = p => p ? [p.prenom, p.nom].filter(Boolean).join(' ') || 'Sans nom' : '';
-  const personne = o => ({ id: uid(), prenom: '', nom: '', sexe: '', naissance: '', deces: '', desc: '', photo: '', couleur: '', dx: 0, dy: 0, mode: '', repA: false, parents: '', ...o });
-  const union = o => ({ id: uid(), a: '', b: '', date: '', fin: false, rep: false, ordre: Date.now(), ...o });
+  const personne = o => ({ id: uid(), prenom: '', nom: '', sexe: '', naissance: '', deces: '', desc: '', photo: '', couleur: '', dx: 0, dy: 0, mode: '', rang: '', repA: false, parents: '', ...o });
+  const union = o => ({ id: uid(), a: '', b: '', date: '', fin: false, rep: false, vert: '', ordre: Date.now(), ...o });
 
   function index(E) {
     const enf = {}, uns = {};
@@ -32,18 +32,54 @@ const Logique = (() => {
   const descendants = (ix, ids) => marche(ids, ix.enfants);
   const ascendants = (ix, ids) => marche(ids, ix.parents);
 
+  const directs = (E, ix) => E.personnes[E.centre] ? ascendants(ix, [E.centre]) : new Set();
+
+  /* Familles rangées en colonne : pour une union, tous les enfants hors lignée directe, avec leur descendance.
+     E.cousins : 'ligne', 'loin' (à partir des frères et sœurs des grands-parents) ou 'tous'. union.vert : 'v', 'h' ou '' (réglage général).
+     personne.rang prime sur tout : 'proche' reste en ligne avec sa descendance, 'loin' passe en colonne. */
+  function colonnes(E, ix, vis) {
+    const A = {}, dir = directs(E, ix), par = {}, dans = new Set(), possible = {}; if (E.personnes[E.centre]) { A[E.centre] = 0; const f = [E.centre]; while (f.length) { const q = f.shift(); ix.parents(q).forEach(r => { if (!(r in A)) { A[r] = A[q] + 1; f.push(r); } }); } }
+    const seuil = E.cousins === 'ligne' ? 1e9 : E.cousins === 'tous' ? 2 : 3, vu = q => q && vis.has(q);
+    const us = Object.values(E.unions).filter(u => vu(u.a) || vu(u.b)), gen = u => Math.max(-1, ...[u.a, u.b].filter(q => q in A).map(q => A[q]));
+    us.sort((u, v) => gen(v) - gen(u)); // les ancêtres les plus lointains d'abord
+    const herite = new Set(); // personnes en ligne seulement parce qu'un proche est dans leur descendance
+    const essai = (u, garde, voulu) => (ix.enf[u.id] || []).filter(k => { if (!vu(k) || dir.has(k) || dans.has(k)) return false; const r = E.personnes[k].rang; if (garde && (r === 'proche' || (r !== 'loin' && !voulu))) return false;
+      const S = marche([k], q => ix.uns[q].flatMap(w => [ix.conjoint(w, q), ...ix.enf[w.id]]).filter(vu));
+      if ([...S].some(x => E.personnes[x].rang === 'proche')) { if (garde) herite.add(k); return false; }
+      for (const x of S) if (dir.has(x) || dans.has(x) || (x !== k && ix.parents(x).some(y => vu(y) && !S.has(y)))) return false;
+      if (garde) S.forEach(x => dans.add(x)); return true; });
+    const veut = u => u.vert === 'v' || (u.vert !== 'h' && (gen(u) >= seuil || herite.has(u.a) || herite.has(u.b)));
+    // une famille demandée en colonne au sein d'une autre colonne y est déjà : l'ordre du plus ancien au plus récent suffit
+    const niveau = {}; const prof = u => niveau[u.id] ??= (() => { niveau[u.id] = 0; const p = [u.a, u.b].filter(vu).map(q => E.unions[E.personnes[q].parents]).filter(Boolean); return p.length ? 1 + Math.max(...p.map(prof)) : 0; })();
+    us.sort((u, v) => prof(u) - prof(v));
+    for (const u of us) { if (dans.has(u.a) || dans.has(u.b)) continue; possible[u.id] = essai(u).length; const k = essai(u, true, veut(u)); if (k.length) par[u.id] = k; }
+    return { par, dans, possible };
+  }
+  /* Une colonne : liste de cases empilées et décalées selon la génération, coupée en plusieurs piles si elle est trop haute. */
+  const RETRAIT = 24, HAUT_PILE = 620;
+  function empile(E, ix, vis, kids, taille) {
+    const fam = kids.map(k => { const L = [], fait = new Set(), mis = new Set(); let y = 0; const mets = (q, d, ec) => { const t = taille(q); mis.add(q); if (L.length) y += ec; L.push({ q, x: d * RETRAIT, y, w: t.w, h: t.h }); y += t.h; };
+      const suite = (q, d) => { for (const u of ix.uns[q]) if (!fait.has(u.id)) { fait.add(u.id); const c = ix.conjoint(u, q), neuf = c && vis.has(c) && !mis.has(c); if (neuf) mets(c, d, 3); for (const e of ix.enf[u.id]) if (vis.has(e) && !mis.has(e)) { mets(e, d + 1, 7); suite(e, d + 1); } if (neuf) suite(c, d); } };
+      mets(k, 0, 0); suite(k, 0); return { k, L, h: y, w: Math.max(...L.map(o => o.x + o.w)) }; });
+    const total = fam.reduce((s, f) => s + f.h + 14, 0), max = Math.max(...fam.map(f => f.h), Math.min(HAUT_PILE, total)), piles = []; let p = null;
+    for (const f of fam) { if (!p || p.h + 14 + f.h > max + 1) piles.push(p = { f: [], h: -14, w: 0 }); f.y = p.h + 14; p.h = f.y + f.h; p.w = Math.max(p.w, f.w); p.f.push(f); }
+    let x = 0; const R = { cases: {}, dos: [], w: 0, h: Math.max(...piles.map(q => q.h)) };
+    for (const q of piles) { R.dos.push({ x: x + 5, k: q.f.map(f => f.k) }); for (const f of q.f) for (const o of f.L) R.cases[o.q] = { x: x + 20 + o.x, y: f.y + o.y, w: o.w, h: o.h }; x += 20 + q.w + 32; }
+    R.w = x - 6; return R;
+  }
+
   /* Personnes masquées par les branches repliées. Renvoie {vis:Set, nU:{union:n}, nA:{personne:n}} */
   function visibles(E, ix, filtre) {
-    const cache = new Set(), nU = {}, nA = {};
+    const cache = new Set(), nU = {}, nA = {}, dir = directs(E, ix);
     const autour = (saufU, saufP) => id => {
       const r = []; const pu = E.personnes[id].parents;
       if (pu && E.unions[pu] && !(saufU === pu) && !(saufP === id)) r.push(...ix.parents(id), ...ix.enf[pu].filter(x => x !== saufP));
       for (const u of ix.uns[id]) { r.push(ix.conjoint(u, id)); if (u.id !== saufU) r.push(...ix.enf[u.id].filter(x => x !== saufP)); }
       return r;
     };
-    for (const u of Object.values(E.unions)) if (u.rep && ix.enf[u.id]?.length) {
-      let s = marche(ix.enf[u.id], autour(u.id));
-      if (s.has(u.a) || s.has(u.b)) s = descendants(ix, ix.enf[u.id]);
+    for (const u of Object.values(E.unions)) if (u.rep) { // la lignée directe reste toujours visible
+      const k = (ix.enf[u.id] || []).filter(q => !dir.has(q)); if (!k.length) continue; let s = marche(k, autour(u.id));
+      if (s.has(u.a) || s.has(u.b) || [...s].some(q => dir.has(q))) s = new Set([...descendants(ix, k)].filter(q => !dir.has(q)));
       nU[u.id] = s.size; s.forEach(x => cache.add(x));
     }
     for (const p of Object.values(E.personnes)) if (p.repA && ix.parents(p.id).length) {
@@ -62,7 +98,14 @@ const Logique = (() => {
 
   /* ---------- placement automatique ---------- */
   const ECART_COUPLE = 40, ECART = 26, ECART_FAM = 46;
-  function placer(E, ix, vis, taille) {
+  function placer(E0, ix0, vis0, taille0, col) {
+    let E = E0, ix = ix0, vis = vis0, taille = taille0; const blocsCol = {};
+    if (col && Object.keys(col.par).length) { // chaque colonne devient une seule grande case fictive
+      E = { ...E0, personnes: { ...E0.personnes } }; ix = { ...ix0, enf: { ...ix0.enf }, uns: { ...ix0.uns } }; vis = new Set([...vis0].filter(q => !col.dans.has(q)));
+      for (const u in col.par) { const id = '§' + u, B = empile(E0, ix0, vis0, col.par[u], taille0); blocsCol[id] = B; E.personnes[id] = { id, parents: u, sexe: '', naissance: '' }; ix.uns[id] = []; ix.enf[u] = [...ix0.enf[u].filter(q => !col.dans.has(q)), id]; vis.add(id); }
+      ix.parents = q => q[0] === '§' ? [E.unions[q.slice(1)].a, E.unions[q.slice(1)].b].filter(r => r && E.personnes[r]) : ix0.parents(q);
+      taille = q => blocsCol[q] ? { w: blocsCol[q].w, h: 28 } : taille0(q);
+    }
     const ids = [...vis]; if (!ids.length) return { pos: {}, W: 0, H: 0, bus: {} };
     // 1. générations
     const g = {}; const depart = [vis.has(E.centre) ? E.centre : ids[0], ...ids];
@@ -92,7 +135,7 @@ const Logique = (() => {
       else m = [d];
       const b = { m, g: g[d], x: 0 }; m.forEach(q => bloc[q] = b); blocs.push(b);
     }
-    const mesure = b => { let x = 0; b.off = {}; b.m.forEach((q, i) => { const w = taille(q).w; if (i) x += ECART_COUPLE; b.off[q] = x + w / 2; x += w; }); b.w = x; };
+    const mesure = b => { let x = 0; b.off = {}; b.m.forEach((q, i) => { const w = taille(q).w; if (i) x += ECART_COUPLE; b.off[q] = blocsCol[q] ? 5 : x + w / 2; x += w; }); b.w = x; };
     blocs.forEach(mesure);
     // 3. ordre initial : ascendance de gauche, bloc, ascendance de droite, descendance
     const gm = Math.min(...blocs.map(b => b.g)), rangs = []; blocs.forEach(b => { b.g -= gm; rangs[b.g] ||= []; }); for (let i = 0; i < rangs.length; i++) rangs[i] ||= [];
@@ -120,8 +163,8 @@ const Logique = (() => {
       let i = 0; for (const e of P) for (let k = 0; k < e.n; k++, i++) r[i].x = e.s / e.w + r[i].cum;
     }
     const cible = (pH, pB) => b => { let s = 0, w = 0;
-      for (const l of parBas.get(b) || []) { const v = ancre(l.o); s += (b.x + v - X(l.k)) * pB; w += pB; }
-      const us = new Set((parHaut.get(b) || []).map(l => l.o)); for (const o of us) { const xs = o.k.map(X); const c = (Math.min(...xs) + Math.max(...xs)) / 2; s += (b.x + c - ancre(o)) * pH; w += pH; }
+      for (const l of parBas.get(b) || []) { const v = ancre(l.o), f = blocsCol[l.k] ? .25 : 1; s += (b.x + v - X(l.k)) * pB * f; w += pB * f; }
+      const us = new Set((parHaut.get(b) || []).map(l => l.o)); for (const o of us) { const kk = o.k.filter(k => !blocsCol[k]), xs = (kk.length ? kk : o.k).map(X); const c = (Math.min(...xs) + Math.max(...xs)) / 2; s += (b.x + c - ancre(o)) * pH; w += pH; }
       return w ? [s / w, w] : [b.x, .05]; };
     const detend = n => { for (let i = 0; i < n; i++) { for (let r = 1; r < rangs.length; r++) resout(rangs[r], cible(.3, 1)); for (let r = rangs.length - 2; r >= 0; r--) resout(rangs[r], cible(1, .3)); } };
     // 5. améliorations locales : échanges de voisins et inversions de couples
@@ -144,16 +187,41 @@ const Logique = (() => {
       detend(gros ? 4 : 12); if (!mieux) break; }
     detend(gros ? 10 : 40);
     // 6. voies horizontales distinctes, puis hauteurs
-    const bus = {}, pos = {}; let y = 0;
+    const bus = {}, pos = {}; let y = 0; const YR = [];
+    const cales = []; // les colonnes descendent sur plusieurs rangées : on y réserve la même largeur
+    const etage = () => { let y = 0; rangs.forEach((r, n) => { YR[n] = y; let h = 0; r.forEach(b => b.m && b.m.forEach(q => h = Math.max(h, taille(q).h))); const v = UV.filter(o => o.k.length && bloc[o.m[0]].g === n).length; y += h + 64 + Math.min(4, v) * 9; }); };
+    if (Object.keys(blocsCol).length) { etage();
+      const milieu = b => b.x + b.w / 2; for (const id in blocsCol) { const b = bloc[id], bas = YR[b.g] + blocsCol[id].h + 24; for (let n = b.g + 1; n < rangs.length && YR[n] < bas; n++) cales.push({ de: b, n }); }
+      const pose = () => { rangs.forEach((r, n) => { const c = cales.filter(c => c.n === n).map(c => ({ m: [], off: {}, cale: c.de, x: c.de.x, w: c.de.w })); if (c.length) { const s = [...r.filter(b => !b.cale), ...c].sort((a, b) => milieu(a) - milieu(b)); r.splice(0, r.length, ...s); } }); };
+      const cb = (pH, pB) => { const f = cible(pH, pB); return b => b.cale ? [b.cale.x, 6] : f(b); };
+      const regle = tours => { pose();
+        for (let i = 0; i < tours; i++) { for (let n = 1; n < rangs.length; n++) resout(rangs[n], cb(.3, 1)); for (let n = rangs.length - 2; n >= 0; n--) resout(rangs[n], cb(1, .3)); for (const r of rangs) for (const b of r) if (b.cale) b.cale.x += (b.x - b.cale.x) * .35; }
+        // calage exact, de gauche à droite : une colonne et ses réserves partagent la même abscisse
+        rangs.forEach(r => r.forEach(b => { if (b.cale) b.x = b.cale.x; })); rangs.forEach(r => r.sort((a, b) => milieu(a) - milieu(b)));
+        for (let i = 0, ch = true; ch && i < 400; i++) { ch = false; for (const r of rangs) for (let k = 1; k < r.length; k++) { const a = r[k - 1], b = r[k], A = a.cale || a, B = b.cale || b, m = A.x + A.w + ecart(a, b); if (B.x < m - .5) { B.x = m; ch = true; } } }
+        rangs.forEach(r => { for (let k = r.length - 1; k >= 0; k--) if (r[k].cale) r.splice(k, 1); }); };
+      // traits passant derrière une colonne, croisements et largeur totale
+      const note = () => { let c = 0, x0 = Infinity, x1 = -Infinity; blocs.forEach(b => { x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x + b.w); });
+        for (const o of UV) if (o.k.length) { const n = bloc[o.m[0]].g, u = ancre(o), xs = [u, ...o.k.map(X)], g = Math.min(...xs), d = Math.max(...xs); c += (d - g) * .12; for (const q of cales) if (q.n === n + 1 && q.de.x < d && q.de.x + q.de.w > g) c += 260; }
+        for (const l of inter) if (l) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (l[i].o !== l[j].o && (ancre(l[i].o) - ancre(l[j].o)) * (X(l[i].k) - X(l[j].k)) < 0) c += 90;
+        return c + (x1 - x0) * .35; };
+      const garde = () => ({ r: rangs.map(r => [...r]), x: blocs.map(b => b.x) }), remets = e => { rangs.forEach((r, n) => r.splice(0, r.length, ...e.r[n])); blocs.forEach((b, i) => b.x = e.x[i]); };
+      regle(40); let mieux = garde(), nt = note(); const fin2 = Date.now() + 700;
+      for (let tour = 0, ch = true; ch && tour < 4 && Date.now() < fin2; tour++) { ch = false;
+        for (const id in blocsCol) { const b = bloc[id], r = rangs[b.g]; if (r.length > 60) continue;
+          for (let j = 0; j < r.length && Date.now() < fin2; j++) { const i = r.indexOf(b); if (j === i) continue; r.splice(i, 1); r.splice(j, 0, b); let x = Math.min(...r.map(q => q.x)); r.forEach((q, k) => { if (k) x += ecart(r[k - 1], q); q.x = Math.max(x, q === b ? x : q.x); x = q.x + q.w; });
+            regle(12); const v = note(); if (v < nt - 5) { nt = v; mieux = garde(); ch = true; } else remets(mieux); } } }
+      remets(mieux); regle(50); if (note() > nt + 60) remets(mieux); }
     const fin = blocs.reduce((m, b) => Math.min(m, b.x), Infinity); blocs.forEach(b => b.x -= fin);
     rangs.forEach((r, n) => { let h = 0; r.forEach(b => b.m.forEach(q => { const t = taille(q); h = Math.max(h, t.h); pos[q] = { x: X(q) - t.w / 2, y, w: t.w, h: t.h, g: n }; }));
       const voies = []; let extra = 0; r.forEach(b => { if (b.m.length > 2) extra = Math.max(extra, (b.m.length - 2) * 8 + 14); });
-      const os = UV.filter(o => o.k.length && bloc[o.m[0]].g === n).map(o => { const xs = [ancre(o), ...o.k.map(X)]; return { o, a: Math.min(...xs), b: Math.max(...xs) }; }).sort((p, q) => (p.b - p.a) - (q.b - q.a));
+      const os = UV.filter(o => o.k.length && bloc[o.m[0]].g === n).map(o => { const xs = [ancre(o), ...o.k.flatMap(k => blocsCol[k] ? blocsCol[k].dos.map(d => bloc[k].x + d.x) : [X(k)])]; return { o, a: Math.min(...xs), b: Math.max(...xs) }; }).sort((p, q) => (p.b - p.a) - (q.b - q.a));
       for (const s of os) { let v = 0; if (s.b - s.a > 2) while ((voies[v] ||= []).some(t => t.a < s.b + 10 && t.b > s.a - 10)) v++; (voies[v] ||= []).push(s); s.v = v; }
       const base = y + h + extra + 30; os.forEach(s => bus[s.o.u.id] = base + (voies.length - 1 - s.v) * 9);
       y = base + Math.max(0, voies.length - 1) * 9 + 34; });
+    const dos = {}; for (const id in blocsCol) { const B = blocsCol[id], x = bloc[id].x, y0 = pos[id].y; dos[id.slice(1)] = B.dos.map(d => ({ x: x + d.x, k: d.k })); for (const q in B.cases) { const c = B.cases[q]; pos[q] = { x: x + c.x, y: y0 + c.y, w: c.w, h: c.h, g: pos[id].g, col: true }; } delete pos[id]; }
     let W = 0, H = 0; Object.values(pos).forEach(p => { W = Math.max(W, p.x + p.w); H = Math.max(H, p.y + p.h); });
-    return { pos, bus, W, H, ngen: rangs.length };
+    return { pos, bus, dos, W, H, ngen: rangs.length };
   }
 
   /* ---------- parenté ---------- */
@@ -257,6 +325,6 @@ const Logique = (() => {
     nettoie(E); return E;
   }
   const vivant = p => !p.deces && !(annee(p.naissance) && annee(p.naissance) < new Date().getFullYear() - 110);
-  return { uid, annee, cleDate, nom, personne, union, index, descendants, ascendants, visibles, placer, parente, nettoie, trouveUnion, definirParent, versGedcom, deGedcom, versCSV, deCSV, lisCSV, plat, vivant };
+  return { colonnes, directs, uid, annee, cleDate, nom, personne, union, index, descendants, ascendants, visibles, placer, parente, nettoie, trouveUnion, definirParent, versGedcom, deGedcom, versCSV, deCSV, lisCSV, plat, vivant };
 })();
 if (typeof module !== 'undefined') module.exports = Logique;

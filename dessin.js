@@ -3,7 +3,7 @@ const Dessin = (() => {
   const L = Logique, F = 'Calibri, Carlito, sans-serif';
   const TRAITS = ['#2f7d4f', '#2b6cb0', '#c2571a', '#8a4fb5', '#b03a5b', '#1f8a8a', '#8a6d1b', '#5a67b8'];
   const TEINTES = ['', '#d5ebd0', '#cfe3f7', '#fde2b8', '#f9d3cd', '#e4d8f5', '#c9ece9', '#fff0a3', '#e6e2da'];
-  const INK = '#13241b', GRIS = '#4c5b52', LARG = { simple: 172, detail: 250 };
+  const INK = '#13241b', GRIS = '#4c5b52', LARG = { simple: 172, detail: 250, ligne: 206 };
   const ctx = document.createElement('canvas').getContext('2d');
   const larg = (t, s, b) => { ctx.font = `${b ? 'bold ' : ''}${s}px ${F}`; return ctx.measureText(t).width; };
   function coupe(t, s, b, w, max) {
@@ -14,7 +14,7 @@ const Dessin = (() => {
   const fonce = (c, k = .62) => { const n = parseInt((c || '#ffffff').slice(1), 16); return '#' + [16, 8, 0].map(i => Math.round((n >> i & 255) * k).toString(16).padStart(2, '0')).join(''); };
   const memo = new Map();
   function carte(p, mode) { // primitives relatives au coin haut gauche
-    mode = p.mode || mode; const cle = [mode, p.prenom, p.nom, p.naissance, p.deces, p.desc, p.photo, p.couleur].join('\u0001'); const v = memo.get(p.id); if (v && v.cle === cle) return v;
+    mode = p.mode || mode; if (mode === 'ligne' && p.photo && 0) mode = 'simple'; const cle = [mode, p.prenom, p.nom, p.naissance, p.deces, p.desc, p.photo, p.couleur].join('\u0001'); const v = memo.get(p.id); if (v && v.cle === cle) return v;
     const T = [], fond = p.couleur || '#ffffff', w = LARG[mode], prenom = p.prenom || (p.nom ? '' : 'Sans nom'); let h;
     const txt = (t, x, y, size, bold, fill = INK, a = 'start') => T.push({ t: 'text', s: t, x, y, size, bold, fill, a });
     if (mode === 'detail') {
@@ -25,6 +25,9 @@ const Dessin = (() => {
       for (const l of coupe(p.nom.toLocaleUpperCase('fr'), 15, 1, tw, 2)) if (l) { txt(l, x, y, 15, 1); y += 17; }
       y += 3; if (p.naissance) { txt('Né' + (p.sexe === 'F' ? 'e' : p.sexe === 'M' ? '' : '(e)') + ' ' + coupe(p.naissance, 14, 0, tw - 30, 1), x, y, 14, 0, GRIS); y += 16; } if (p.deces) { txt('† ' + coupe(p.deces, 14, 0, tw - 14, 1), x, y, 14, 0, GRIS); y += 16; }
       y = Math.max(y - 6, 12 + ph + 6); if (p.desc) { y += 13; for (const l of coupe(p.desc, 14, 0, w - 24, 9)) { txt(l, 12, y, 14, 0); y += 16; } y -= 8; } h = Math.round(y + 8);
+    } else if (mode === 'ligne') { // case compacte des colonnes
+      const a = L.annee(p.naissance) || p.naissance, d = L.annee(p.deces) || p.deces, s = a && d ? `${a} – ${d}` : a ? `${a}` : d ? `† ${d}` : ''; const ws = s ? larg(s, 13, 0) + 8 : 0, n = [prenom, p.nom].filter(Boolean).join(' ');
+      if (larg(n, 14, 1) + ws <= w - 16) { txt(n, 8, 19, 14, 1); if (s) txt(s, 8 + larg(n, 14, 1) + 8, 19, 13, 0, GRIS); h = 27; } else { const lg = coupe(n, 14, 1, w - 16, 2); let y = 18; lg.forEach(l => { txt(l, 8, y, 14, 1); y += 16; }); if (s) { const dl = larg(lg[lg.length - 1], 14, 1); if (lg.length > 1 && dl + ws <= w - 16) txt(s, 8 + dl + 8, y - 16, 13, 0, GRIS); else { txt(s, 8, y, 13, 0, GRIS); y += 16; } } h = y - 7; }
     } else {
       const im = p.photo ? 46 : 0, cx = (w + im) / 2; if (im) T.push({ t: 'img', x: 7, y: 7, w: 41, h: 51, key: p.photo });
       const lg = coupe([prenom, p.nom].filter(Boolean).join(' '), 15.5, 1, w - 20 - im, 2); let y = 21; lg.forEach(l => { txt(l, cx, y, 15.5, 1, INK, 'middle'); y += 17; });
@@ -35,17 +38,23 @@ const Dessin = (() => {
   }
   let cache = {};
   function mise(E, mode, filtre) {
-    const ix = L.index(E), V = L.visibles(E, ix, filtre), t = p => carte(E.personnes[p], mode);
-    const cle = JSON.stringify([E.centre, [...V.vis].map(q => { const p = E.personnes[q]; const c = t(q); return [q, p.parents, p.sexe, L.cleDate(p.naissance), c.w, c.h]; }), Object.values(E.unions).map(u => [u.id, u.a, u.b, u.date, u.ordre])]);
-    if (cache.cle !== cle) cache = { cle, A: L.placer(E, ix, V.vis, t) };
+    const ix = L.index(E), V = L.visibles(E, ix, filtre), col = L.colonnes(E, ix, V.vis), t = p => carte(E.personnes[p], col.dans.has(p) ? (mode === 'detail' ? 'simple' : 'ligne') : mode);
+    const cle = JSON.stringify([E.centre, col.par, [...V.vis].map(q => { const p = E.personnes[q]; const c = t(q); return [q, p.parents, p.sexe, L.cleDate(p.naissance), c.w, c.h]; }), Object.values(E.unions).map(u => [u.id, u.a, u.b, u.date, u.ordre])]);
+    if (cache.cle !== cle) cache = { cle, A: L.placer(E, ix, V.vis, t, col) };
     const pos = {}; for (const q in cache.A.pos) { const a = cache.A.pos[q], p = E.personnes[q]; pos[q] = { ...a, x: a.x + (p.dx || 0), y: a.y + (p.dy || 0) }; }
-    return { E, ix, ...V, pos, bus: cache.A.bus, mode, cartes: Object.fromEntries([...V.vis].map(q => [q, t(q)])) };
+    return { E, ix, ...V, pos, bus: cache.A.bus, dos: cache.A.dos || {}, col, dir: L.directs(E, ix), mode, cartes: Object.fromEntries([...V.vis].map(q => [q, t(q)])) };
   }
   function traits(M) { // liens de couple et de filiation
     const { E, ix, pos, bus } = M, P = [], N = [], us = Object.values(E.unions); let n = 0;
     for (const u of us) {
       const m = [u.a, u.b].filter(q => pos[q]); const k = (ix.enf[u.id] || []).filter(q => pos[q]); const col = TRAITS[n++ % TRAITS.length]; if (!m.length) continue;
-      let ax, ay, bas; const tr = (pts, dash) => P.push({ t: 'path', pts, stroke: col, sw: 1.8, dash });
+      const repliables = (ix.enf[u.id] || []).filter(q => !M.dir.has(q)).length; let ax, ay, bas; const tr = (pts, dash) => P.push({ t: 'path', pts, stroke: col, sw: 1.8, dash });
+      if (M.col.dans.has(m[0])) { // famille à l'intérieur d'une colonne
+        const [h, c] = m.length === 2 ? (pos[m[0]].y <= pos[m[1]].y ? m : [m[1], m[0]]) : m, a = pos[h], b = c && pos[c], z = b || a;
+        if (b) { const x = Math.min(a.x, b.x) - 6, y1 = a.y + a.h / 2, y2 = b.y + b.h / 2; tr([[a.x, y1], [x, y1], [x, y2], [b.x, y2]], u.fin); }
+        if (k.length) { const x = z.x + 12, ys = k.map(q => pos[q].y + pos[q].h / 2); tr([[x, z.y + z.h], [x, Math.max(...ys)]]); k.forEach((q, i) => tr([[x, ys[i]], [pos[q].x, ys[i]]])); }
+        N.push({ u, x: z.x + z.w + 14, y: z.y + z.h / 2, col, replie: M.nU[u.id], enfants: repliables, et: [], interne: true }); continue;
+      }
       if (m.length === 2) {
         let [a, b] = m.map(q => pos[q]); if (a.x > b.x) [a, b] = [b, a]; const mh = Math.min(a.h, b.h) / 2, ya = a.y + mh, yb = b.y + mh, x1 = a.x + a.w, x2 = b.x;
         const gene = Object.entries(pos).some(([q, c]) => !m.includes(q) && c.x < x2 && c.x + c.w > x1 && c.y < Math.max(ya, yb) + 4 && c.y + c.h > Math.min(ya, yb) - 4);
@@ -53,17 +62,18 @@ const Dessin = (() => {
         else { const hub = ix.uns[u.a].length >= ix.uns[u.b].length ? u.a : u.b, h = pos[hub], o = pos[hub === u.a ? u.b : u.a], i = Math.max(1, ix.uns[hub].indexOf(u)); bas = Math.max(a.y + a.h, b.y + b.h) + 6 + i * 6;
           const s = o.x > h.x ? 1 : -1; tr([[h.x + h.w / 2 + s * i * 9, h.y + h.h], [h.x + h.w / 2 + s * i * 9, bas], [o.x + o.w / 2, bas], [o.x + o.w / 2, o.y + o.h]], u.fin); ax = o.x + o.w / 2; ay = bas; }
       } else { const a = pos[m[0]]; const seul = ix.uns[m[0]].length > 1 ? 16 : 0; ax = a.x + a.w / 2 - seul; ay = bas = a.y + a.h; }
-      if (k.length) { const hauts = k.map(q => pos[q].y), mn = Math.min(...hauts); let y = bus[u.id] ?? bas + 20; if (y > mn - 5 || y < bas) y = (bas + mn) / 2;
-        const xs = k.map(q => pos[q].x + pos[q].w / 2); tr([[ax, ay], [ax, y]]); const g = Math.min(ax, ...xs), d = Math.max(ax, ...xs); if (d - g > .5) tr([[g, y], [d, y]]); k.forEach((q, i) => tr([[xs[i], y], [xs[i], pos[q].y]])); }
+      const dos = (M.dos[u.id] || []).map(d => ({ x: d.x, k: d.k.filter(q => pos[q]) })).filter(d => d.k.length), kh = dos.length ? k.filter(q => !dos.some(d => d.k.includes(q))) : k;
+      if (k.length) { const hauts = [...kh, ...dos.map(d => d.k[0])].map(q => pos[q].y), mn = Math.min(...hauts); let y = bus[u.id] ?? bas + 20; if (y > mn - 5 || y < bas) y = (bas + mn) / 2;
+        const xs = [...kh.map(q => pos[q].x + pos[q].w / 2), ...dos.map(d => d.x)]; tr([[ax, ay], [ax, y]]); const g = Math.min(ax, ...xs), d = Math.max(ax, ...xs); if (d - g > .5) tr([[g, y], [d, y]]); kh.forEach((q, i) => tr([[xs[i], y], [xs[i], pos[q].y]])); for (const d of dos) { const ys = d.k.map(q => pos[q].y + pos[q].h / 2); tr([[d.x, y], [d.x, Math.max(...ys)]]); d.k.forEach((q, i) => tr([[d.x, ys[i]], [pos[q].x, ys[i]]])); } }
       const rang = m.map(q => ix.uns[q].length > 1 ? ix.uns[q].indexOf(u) + 1 : 0).find(Boolean), et = [rang ? (rang === 1 ? '1er' : rang + 'e') : '', L.annee(u.date) || ''].filter(Boolean);
-      N.push({ u, x: ax, y: ay, col, replie: M.nU[u.id], enfants: (ix.enf[u.id] || []).length, et: m.length === 2 ? et : [] });
+      N.push({ u, x: ax, y: ay, col, replie: M.nU[u.id], enfants: repliables, vert: M.col.par[u.id] ? 'v' : M.col.possible[u.id] ? 'h' : '', et: m.length === 2 ? et : [] });
     }
     return { P, N };
   }
   function scene(M) { // tout, hors commandes d'écran
     const { P, N } = traits(M), S = [...P];
     for (const q in M.pos) { const p = M.pos[q]; for (const o of M.cartes[q].T) S.push({ ...o, x: o.x + p.x, y: o.y + p.y }); }
-    for (const n of N) { n.et.forEach((s, i) => S.push({ t: 'text', s: String(s), x: n.x, y: n.y - 5 - (n.et.length - 1 - i) * 13, size: 13, bold: 1, fill: n.col, a: 'middle' })); if (n.replie) S.push({ t: 'text', s: `+ ${n.replie} non affiché${n.replie > 1 ? 's' : ''}`, x: n.x, y: n.y + 26, size: 13, fill: n.col, a: 'middle' }); }
+    for (const n of N) { n.et.forEach((s, i) => S.push({ t: 'text', s: String(s), x: n.x, y: n.y - 5 - (n.et.length - 1 - i) * 13, size: 13, bold: 1, fill: n.col, a: 'middle' })); if (n.replie) S.push({ t: 'text', s: `+ ${n.replie} non affiché${n.replie > 1 ? 's' : ''}`, x: n.interne ? n.x - 8 : n.x, y: n.interne ? n.y + 5 : n.y + 26, size: 13, fill: n.col, a: n.interne ? 'start' : 'middle' }); }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const v = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
     for (const o of S) { if (o.t === 'path') o.pts.forEach(p => v(...p)); else if (o.t !== 'text') { v(o.x, o.y); v(o.x + o.w, o.y + o.h); } else { const w = larg(o.s, o.size, o.bold) * (o.a === 'middle' ? .5 : 1); v(o.x - (o.a === 'middle' ? w : 0), o.y - o.size); v(o.x + w, o.y + 3); } }
     return { S, x: x0 - 4, y: y0 - 4, w: x1 - x0 + 8, h: y1 - y0 + 8 };
