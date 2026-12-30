@@ -2,6 +2,7 @@
 
 Outil de généalogie en français, sans installation : tableau, carte mentale, impression sur plusieurs feuilles A4.
 https://catonlaubergiste.github.io/arbre-genealogique-gratuit-en-ligne-et-local/
+https://catonlaubergiste.github.io/arbre-genealogique-en-ligne-et-local/
 
 Par Caton l'Aubergiste.
 
