@@ -117,7 +117,7 @@ function fiche() {
   const src = p.photo && urlPhoto(p.photo), dates = [p.naissance && 'Naissance : ' + p.naissance, p.deces && 'Décès : ' + p.deces].filter(Boolean).map(esc).join('<br>');
   const pa = i => { const q = u && (i ? u.b : u.a); const t = E.personnes[q]?.sexe; const n = t === 'M' ? 'père' : t === 'F' ? 'mère' : ''; return q ? `<div class="pers"><button data-va="${esc(q)}">${esc(nom(E.personnes[q]))} <span class="note">${n}</span></button>${lecture ? '' : `<button data-par="${i}" title="Changer">Changer</button>`}</div>` : lecture ? '' : `<button data-par="${i}">+ ${i ? 'Mère' : 'Père'}</button> `; };
   const tete = `<div class="t">${lecture ? (src ? `<div id="photo" class="on" style="flex:none"><img src="${esc(src)}" alt=""></div>` : '') : `<button id="photo" class="${src ? 'on' : ''}" aria-label="Photo">${src ? `<img src="${esc(src)}" alt="Photo">` : '<svg viewBox="0 0 24 24" width="30" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg><br>Ajouter une photo'}</button>`}<div><h2>${esc(nom(p))}</h2><p class="note">${esc(li)}</p></div><button id="ferme" aria-label="Fermer la fiche">Fermer</button></div>`;
-  const corps = lecture ? `<p style="margin-top:12px">${dates}</p><p>${esc(p.desc)}</p>` : `<div class="rang"><button id="metPhoto" class="fort">${src ? 'Changer la photo' : 'Choisir une photo'}</button>${src ? '<button id="otePhoto">Retirer la photo</button>' : ''}</div>
+  const corps = lecture ? `<p style="margin-top:12px">${dates}</p><p>${esc(p.desc)}</p>` : `<div class="rang"><button id="metPhoto" class="fort">${src ? 'Changer la photo' : 'Choisir une photo'}</button>${src ? '<button id="cadrePhoto">Recadrer</button><button id="otePhoto">Retirer</button>' : ''}<button id="reprendPhoto">Reprendre une photo de l’arbre</button></div>
   <div class="deux"><label class="l">Prénom<input id="f_prenom" data-c="prenom" value="${esc(p.prenom)}" autocomplete="off"></label><label class="l">Nom<input id="f_nom" data-c="nom" value="${esc(p.nom)}" autocomplete="off"></label>
   <label class="l">Date de naissance<input id="f_naissance" data-c="naissance" value="${esc(p.naissance)}" placeholder="12/03/1902 ou 1902" autocomplete="off"></label><label class="l">Date de décès<input id="f_deces" data-c="deces" value="${esc(p.deces)}" autocomplete="off"></label></div>
   <label class="l">Sexe<select id="f_sexe" data-c="sexe"><option value="">Non précisé</option><option value="F"${p.sexe === 'F' ? ' selected' : ''}>Femme</option><option value="M"${p.sexe === 'M' ? ' selected' : ''}>Homme</option></select></label>
@@ -141,6 +141,8 @@ $('fiche').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const p = E.personnes[sel], d = b.dataset, ix = L.index(E);
   if (d.va) return choisit(d.va, true); if (b.id === 'ferme') return choisit(''); if (lecture) return;
   if (b.id === 'photo' || b.id === 'metPhoto') prendPhoto(sel);
+  else if (b.id === 'cadrePhoto') recadre(sel).catch(x => { console.error(x); dis('Cette photo n’a pas pu être ouverte.'); });
+  else if (b.id === 'reprendPhoto') reprend(sel);
   else if (b.id === 'otePhoto') { p.photo = ''; fini(); }
   else if (d.par !== undefined) choixParent(sel, +d.par);
   else if ('frere' in d) choisir('Ajouter un frère ou une sœur', { nom: p.nom, exclus: [sel, ...L.ascendants(ix, [sel]), ...L.descendants(ix, [sel])], libre: q => !E.personnes[q].parents }, q => { E.personnes[q].parents = p.parents; });
@@ -173,10 +175,66 @@ function confirme(t, x, b, oui) { const d = $('dInfo'); d.innerHTML = `<h2>${esc
 
 /* ---------- photos ---------- */
 function prendPhoto(id) { $('fPhoto').dataset.id = id; $('fPhoto').click(); }
-async function reduit(f) { const u = URL.createObjectURL(f); try { const i = new Image(); i.src = u; await i.decode(); const r = 66 / 82, w = 360, h = Math.round(w / r), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), iw = i.naturalWidth * k, ih = i.naturalHeight * k; x.drawImage(i, (w - iw) / 2, (h - ih) * .3, iw, ih); return c.toDataURL('image/jpeg', .84); } finally { URL.revokeObjectURL(u); } }
 const enBlob = u => { const b = atob(u.split(',')[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: 'image/jpeg' }); };
 async function range(u) { if (depot && !demo) { const r = await depot.upload(enBlob(u)); photos[r.id] = u; return r.id; } if (db && !demo) throw Error('photo'); const k = L.uid(); photos[k] = u; return k; }
-$('fPhoto').onchange = async e => { const f = e.target.files[0], id = e.target.dataset.id; e.target.value = ''; if (!f || !E.personnes[id]) return; dis('Préparation de la photo…', 20000); try { const k = await range(await reduit(f)); E.personnes[id].photo = k; fini(); dis('Photo ajoutée.'); } catch (x) { console.error(x); dis(x.message === 'photo' ? 'Seuls le propriétaire et les éditeurs de l’arbre peuvent ajouter des photos.' : 'Cette image n’a pas pu être ajoutée. Essayez avec un fichier JPEG ou PNG.'); } };
+$('fPhoto').onchange = async e => { const f = e.target.files[0], id = e.target.dataset.id; e.target.value = ''; if (!f || !E.personnes[id]) return; const u = URL.createObjectURL(f); try { await cadre(id, u, f.size); } catch (x) { console.error(x); dis('Cette image n’a pas pu être ouverte. Essayez avec un fichier JPEG ou PNG.'); } finally { URL.revokeObjectURL(u); } };
+async function recadre(id) { const u = await donneesPhoto(E.personnes[id].photo); if (!u) return dis('Cette photo n’a pas pu être ouverte.'); await cadre(id, u, enBlob(u).size); }
+
+/* éditeur : la photo glisse sous un cadre fixe ; seule la zone du cadre est enregistrée */
+const RATIO = 82 / 66, poids = o => o < 1e6 ? Math.max(1, Math.round(o / 1000)) + ' Ko' : (o / 1e6).toFixed(1).replace('.', ',') + ' Mo';
+const toileDe = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return [c, x]; };
+async function cadre(id, url, octets) {
+  const img = new Image(); img.src = url; await img.decode(); const nw = img.naturalWidth, nh = img.naturalHeight; if (!nw || !nh) throw Error('image vide');
+  const d = $('dPhoto'), max = Math.min(1, 3800 / Math.max(nw, nh)); let [S, sx] = toileDe(nw * max, nh * max), P, k = 1, kmin = 1, x = 0, y = 0, sortie = null, minuteur; sx.drawImage(img, 0, 0, S.width, S.height); img.src = '';
+  let qui = new Set([id]), autres = new Set(); const ix = L.index(E), p0 = E.personnes[id];
+  [...ix.uns[id].map(u => ix.conjoint(u, id)), ...(ix.enf[p0.parents] || []), ...ix.enfants(id), ...ix.parents(id)].filter(q => q && q !== id).forEach(q => autres.add(q)); if (p0.photo) for (const q in E.personnes) if (E.personnes[q].photo === p0.photo) autres.add(q); autres.delete(id);
+  d.innerHTML = `<h2 id="phT">Recadrer la photo</h2><div class="phg"><div><canvas id="phC" tabindex="0" aria-label="Photo à placer sous le cadre. Glissez pour déplacer, pincez ou utilisez la molette pour agrandir."></canvas>
+    <div class="phz"><button id="phM" aria-label="Réduire">−</button><input type="range" id="phZ" min="0" max="100" value="0" aria-label="Agrandissement"><button id="phP" aria-label="Agrandir">+</button><button id="phR">Tourner</button></div><p class="note">Glissez la photo sous le cadre. La partie assombrie sera supprimée du fichier.</p></div>
+    <div><h3 style="margin-top:0">Pour qui ?</h3><div id="phQ"></div><input id="phS" type="search" placeholder="Ajouter une autre personne" aria-label="Ajouter une autre personne" autocomplete="off"><div id="phL" class="choix" hidden></div>
+    <h3>Taille du fichier</h3><select id="phD" aria-label="Résolution"><option value="240">Légère (240 pixels de large)</option><option value="400" selected>Normale (400 pixels de large)</option><option value="800">Haute, pour grande impression (800 pixels)</option></select>
+    <label class="l" for="phJ">Qualité JPEG : <b id="phJt"></b></label><input type="range" id="phJ" min="40" max="95" step="5" value="85"><p id="phO" class="phO"></p><p id="phA" class="note" style="color:var(--vif)"></p></div></div>
+    <div class="pied"><button id="phF">Fermer</button><button id="phE">Enregistrer et recadrer pour quelqu’un d’autre</button><button id="phV" class="fort">Enregistrer</button></div>`;
+  const C = $('phC'), g = C.getContext('2d'); let W, H, cw, ch, cx, cy, dpr;
+  const apercuS = () => { const r = Math.min(1, 1400 / Math.max(S.width, S.height)); let q; [P, q] = toileDe(S.width * r, S.height * r); q.drawImage(S, 0, 0, P.width, P.height); };
+  const borne = () => { k = Math.min(Math.max(k, kmin), kmin * 12); x = Math.min(cx, Math.max(cx + cw - S.width * k, x)); y = Math.min(cy, Math.max(cy + ch - S.height * k, y)); };
+  const trace = () => { borne(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#2a332e'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(P, x, y, S.width * k, S.height * k); g.fillStyle = '#0b1a12b8'; g.beginPath(); g.rect(0, 0, W, H); g.rect(cx, cy, cw, ch); g.fill('evenodd'); g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(cx, cy, cw, ch);
+    $('phZ').value = Math.log(k / kmin) / Math.log(12) * 100; sortie = null; clearTimeout(minuteur); minuteur = setTimeout(mesure, 180); };
+  const centre = () => { kmin = Math.max(cw / S.width, ch / S.height); k = kmin; x = cx + (cw - S.width * k) / 2; y = cy + (ch - S.height * k) * .3; trace(); };
+  const grossit = (f, px = cx + cw / 2, py = cy + ch / 2) => { const n = Math.min(Math.max(k * f, kmin), kmin * 12); x = px - (px - x) * n / k; y = py - (py - y) * n / k; k = n; trace(); };
+  const decoupe = () => { // réduction par moitiés pour garder une image nette
+    if (sortie) return sortie; let sw = cw / k, sh = ch / k, a = (cx - x) / k, b = (cy - y) / k, s = S; const w = Math.max(1, Math.round(Math.min(+$('phD').value, sw))), h = Math.round(w * RATIO);
+    while (sw > w * 2) { const [c, q] = toileDe(sw / 2, sh / 2); q.fillStyle = '#fff'; q.fillRect(0, 0, c.width, c.height); q.drawImage(s, a, b, sw, sh, 0, 0, c.width, c.height); s = c; a = b = 0; sw = c.width; sh = c.height; }
+    const [c, q] = toileDe(w, h); q.fillStyle = '#fff'; q.fillRect(0, 0, w, h); q.drawImage(s, a, b, sw, sh, 0, 0, w, h); const u = c.toDataURL('image/jpeg', $('phJ').value / 100); return sortie = { u, w, h, o: Math.round((u.length - 23) * .75), net: cw / k }; };
+  function mesure() { if (!d.open) return; const r = decoupe(); $('phO').innerHTML = `<b>${poids(r.o)}</b> au lieu de ${poids(octets)}<br><span class="note">${r.w} × ${r.h} pixels, image d’origine ${nw} × ${nh}</span>`; $('phA').textContent = r.net < 130 ? 'La zone choisie est très petite : la photo sera floue à l’impression.' : ''; }
+  const gens = () => { $('phQ').innerHTML = [...qui, ...[...autres].filter(q => !qui.has(q))].map(q => `<label class="coche"><input type="checkbox" data-q="${esc(q)}"${qui.has(q) ? ' checked' : ''}>${esc(nom(E.personnes[q]))}${E.personnes[q].photo && q !== id ? ' <span class="note">(a déjà une photo)</span>' : ''}</label>`).join(''); bouton(); };
+  const bouton = () => { $('phV').disabled = $('phE').disabled = !qui.size; $('phV').textContent = qui.size > 1 ? `Enregistrer pour ${qui.size} personnes` : 'Enregistrer'; };
+  const taille = () => { const r = C.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, devicePixelRatio || 1); C.width = W * dpr; C.height = H * dpr; ch = Math.min(H - 28, (W - 28) * RATIO); cw = ch / RATIO; cx = (W - cw) / 2; cy = (H - ch) / 2; };
+  gens(); apercuS(); if (!d.open) d.showModal(); taille(); centre(); $('phJt').textContent = '85 %';
+  const suit = new ResizeObserver(() => { const r = C.getBoundingClientRect(); if (r.width && Math.abs(r.width - W) + Math.abs(r.height - H) > 1) { const z = k / kmin, mx = (cx + cw / 2 - x) / k, my = (cy + ch / 2 - y) / k; taille(); kmin = Math.max(cw / S.width, ch / S.height); k = kmin * z; x = cx + cw / 2 - mx * k; y = cy + ch / 2 - my * k; trace(); } }); suit.observe(C);
+  const D2 = new Map(), pos = e => { const r = C.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  C.onpointerdown = e => { try { C.setPointerCapture(e.pointerId); } catch {} D2.set(e.pointerId, pos(e)); };
+  C.onpointermove = e => { const a = D2.get(e.pointerId); if (!a) return; const n = pos(e); if (D2.size === 1) { x += n[0] - a[0]; y += n[1] - a[1]; D2.set(e.pointerId, n); trace(); } else { const o = [...D2].find(([i]) => i !== e.pointerId)[1], da = Math.hypot(a[0] - o[0], a[1] - o[1]), dn = Math.hypot(n[0] - o[0], n[1] - o[1]); x += (n[0] - a[0]) / 2; y += (n[1] - a[1]) / 2; D2.set(e.pointerId, n); grossit(dn / (da || 1), (n[0] + o[0]) / 2, (n[1] + o[1]) / 2); } };
+  C.onpointerup = C.onpointercancel = e => D2.delete(e.pointerId);
+  C.onwheel = e => { e.preventDefault(); grossit(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), ...pos(e)); };
+  C.onkeydown = e => { const m = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key]; if (m) { e.preventDefault(); x += m[0]; y += m[1]; trace(); } else if (e.key === '+' || e.key === '-') grossit(e.key === '+' ? 1.15 : 1 / 1.15); };
+  $('phZ').oninput = e => grossit(kmin * 12 ** (e.target.value / 100) / k); $('phP').onclick = () => grossit(1.2); $('phM').onclick = () => grossit(1 / 1.2);
+  $('phR').onclick = () => { const [c, q] = toileDe(S.height, S.width); q.translate(c.width, 0); q.rotate(Math.PI / 2); q.drawImage(S, 0, 0); S = c; apercuS(); centre(); };
+  $('phD').onchange = trace; $('phJ').oninput = e => { $('phJt').textContent = e.target.value + ' %'; trace(); };
+  $('phQ').onchange = e => { const q = e.target.dataset.q; if (e.target.checked) qui.add(q); else { qui.delete(q); autres.add(q); } bouton(); };
+  $('phS').oninput = () => { const q = L.plat($('phS').value), r = q ? Object.values(E.personnes).filter(p => !qui.has(p.id) && L.plat(nom(p)).includes(q)).slice(0, 8) : []; $('phL').hidden = !q; $('phL').innerHTML = r.map(p => `<button data-q="${esc(p.id)}">${esc(nom(p))}<small>${esc(L.annee(p.naissance) || '')}</small></button>`).join('') || '<p class="note" style="padding:10px;margin:0">Personne ne correspond.</p>'; };
+  $('phL').onclick = e => { const b = e.target.closest('button'); if (b) { qui.add(b.dataset.q); $('phS').value = ''; $('phL').hidden = true; gens(); } };
+  const garde = async encore => { const l = [...qui].filter(q => E.personnes[q]); if (!l.length) return; const bs = [$('phV'), $('phE')]; bs.forEach(b => b.disabled = true);
+    try { const c = await range(decoupe().u); l.forEach(q => { E.personnes[q].photo = c; autres.add(q); }); fini(); dis(l.length > 1 ? `Photo enregistrée pour ${l.length} personnes.` : `Photo enregistrée pour ${nom(E.personnes[l[0]])}.`);
+      if (encore) { qui = new Set(); l.forEach(q => autres.delete(q)); id = ''; gens(); $('phT').textContent = 'Recadrer la même photo pour quelqu’un d’autre'; $('phS').focus(); } else d.close(); }
+    catch (x) { console.error(x); $('phA').textContent = x.message === 'photo' ? 'Seuls le propriétaire et les éditeurs de l’arbre peuvent ajouter des photos.' : 'La photo n’a pas pu être enregistrée. Vérifiez la connexion, puis réessayez.'; bouton(); } };
+  $('phV').onclick = () => garde(false); $('phE').onclick = () => garde(true); $('phF').onclick = () => d.close();
+  d.onclose = () => { suit.disconnect(); clearTimeout(minuteur); d.innerHTML = ''; S = P = sortie = null; };
+}
+function reprend(id) { // même photo, déjà présente dans l'arbre
+  const G = {}; for (const p of Object.values(E.personnes)) if (p.photo && urlPhoto(p.photo)) (G[p.photo] ||= []).push(nom(p)); const d = $('dInfo');
+  d.innerHTML = `<h2>Reprendre une photo de l’arbre</h2><p class="note" style="margin-top:6px">La même photo servira aux deux personnes, sans alourdir l’arbre.</p><div class="gal">${Object.entries(G).filter(([k]) => k !== E.personnes[id].photo).map(([k, n]) => `<button data-k="${esc(k)}"><img src="${esc(urlPhoto(k))}" alt="">${esc(n.slice(0, 2).join(', '))}${n.length > 2 ? ` et ${n.length - 2} autre${n.length > 3 ? 's' : ''}` : ''}</button>`).join('') || '<p>Aucune autre photo dans l’arbre pour le moment.</p>'}</div><div class="pied"><button id="iN">Fermer</button></div>`;
+  $('iN').onclick = () => d.close(); d.querySelector('.gal').onclick = e => { const b = e.target.closest('button'); if (b) { E.personnes[id].photo = b.dataset.k; d.close(); fini(); dis('Photo reprise. Utilisez « Recadrer » pour cadrer autrement.'); } }; d.showModal();
+}
 const cacheP = {}; async function donneesPhoto(k) { if (photos[k]) { if (photos[k].startsWith('data:image/jpeg')) return photos[k]; } if (k in cacheP) return cacheP[k]; try { const i = new Image(); i.src = urlPhoto(k); await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); return cacheP[k] = c.toDataURL('image/jpeg', .86); } catch { return cacheP[k] = null; } }
 
 /* ---------- tableau ---------- */
@@ -260,7 +318,7 @@ function nouveau() { const p = L.personne({}); remplace({ titre: 'Ma famille', c
 $('fImport').onchange = $('fSauve').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try {
   const b = await f.arrayBuffer(); let t = new TextDecoder('utf-8').decode(b); if (t.includes('\uFFFD')) t = new TextDecoder('windows-1252').decode(b); let N, ph = {};
   if (/^\s*\{/.test(t)) { N = JSON.parse(t); if (!N.personnes) throw Error('Ce fichier JSON n’est pas une sauvegarde d’arbre.'); ph = N.photos || {}; } else N = /^\uFEFF?\s*0\s+HEAD/.test(t) ? L.deGedcom(t) : L.deCSV(t); const n = Object.keys(N.personnes).length; if (!n) throw Error('Aucune personne trouvée dans ce fichier.');
-  const faire = async () => { let nb = 0; if (demo) { demo = false; } if (depot) for (const p of Object.values(N.personnes)) if (ph[p.photo]) { dis(`Copie des photos : ${++nb}`, 60000); try { const r = await depot.upload(enBlob(ph[p.photo])); photos[r.id] = ph[p.photo]; p.photo = r.id; } catch { p.photo = ''; } } avant = $('bandeau').hidden ? avant : {}; remplace(N, ph); dis(`Arbre ouvert : ${n} personne${n > 1 ? 's' : ''}.`); };
+  const faire = async () => { let nb = 0; const deja = {}; if (demo) { demo = false; } if (depot) for (const p of Object.values(N.personnes)) if (deja[p.photo]) p.photo = deja[p.photo]; else if (ph[p.photo]) { dis(`Copie des photos : ${++nb}`, 60000); try { const r = await depot.upload(enBlob(ph[p.photo])); photos[r.id] = ph[p.photo]; deja[p.photo] = r.id; p.photo = r.id; } catch { p.photo = ''; } } avant = $('bandeau').hidden ? avant : {}; remplace(N, ph); dis(`Arbre ouvert : ${n} personne${n > 1 ? 's' : ''}.`); };
   if (demo) faire(); else confirme(`Ouvrir ce fichier de ${n} personnes ?`, 'Il remplacera l’arbre affiché. Vous pourrez annuler.', 'Ouvrir', faire); } catch (x) { console.error(x); dis(x instanceof SyntaxError ? 'Ce fichier est abîmé ou incomplet.' : x.message, 8000); } };
 
 /* ---------- barre du haut ---------- */
@@ -288,7 +346,7 @@ function demarre() { tout(); requestAnimationFrame(() => { if (vue === 'arbre') 
   $('scene').hidden = vue !== 'arbre'; $('tableau').hidden = vue === 'arbre'; $('vArbre').setAttribute('aria-pressed', vue === 'arbre'); $('vTab').setAttribute('aria-pressed', vue !== 'arbre');
   if (lecture) { document.querySelectorAll('.edit').forEach(e => e.hidden = true); $('titre').readOnly = true; photos = FIGE.photos || {}; const { photos: _, ...x } = FIGE; E = { titre: x.titre || '', centre: x.centre, cousins: x.cousins || '', personnes: x.personnes, unions: x.unions }; etat('Consultation seule'); return demarre(); }
   if (artefact) { etat('Chargement…'); const [a, b] = await Promise.all([window.claude.use('db'), window.claude.use('assets')]); db = a; depot = b; if (db) return ecoute(); }
-  try { const r = await idb('readonly', s => s.get('arbre')); pret = true; if (r?.E && Object.keys(r.E.personnes).length) { E = r.E; photos = r.photos || {}; avant = cliche(); etat('Enregistré sur cet appareil'); return demarre(); } } catch (e) { console.error(e); }
+  try { const r = await idb('readonly', s => s.get('arbre')); pret = true; if (r?.E && Object.keys(r.E.personnes).length) { E = r.E; const use = new Set(Object.values(E.personnes).map(p => p.photo)); photos = Object.fromEntries(Object.entries(r.photos || {}).filter(([k]) => use.has(k))); avant = cliche(); etat('Enregistré sur cet appareil'); return demarre(); } } catch (e) { console.error(e); }
   pret = true; montreExemple();
 })();
 }

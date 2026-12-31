@@ -1,8 +1,10 @@
 # Arbre de famille
 
+**[Ouvrir l'application](https://catonlaubergiste.github.io/arbre-genealogique-gratuit-en-ligne-et-local/)**
+
 Outil de généalogie en français, sans installation : tableau, carte mentale, impression sur plusieurs feuilles A4.
+
 https://catonlaubergiste.github.io/arbre-genealogique-gratuit-en-ligne-et-local/
-https://catonlaubergiste.github.io/arbre-genealogique-en-ligne-et-local/
 
 Par Caton l'Aubergiste.
 
@@ -20,6 +22,10 @@ Dans le navigateur de chaque appareil, jamais sur GitHub. Deux appareils ne se s
 - **Fichier > Ouvrir une sauvegarde locale** le recharge, sur le même appareil ou sur un autre.
 
 Ne déposez pas ces sauvegardes dans le dépôt : elles contiennent des informations personnelles et le dépôt est public.
+
+## Photos
+
+Touchez une case, puis **Choisir une photo**. Vous pouvez la recadrer, la tourner, choisir sa taille et sa qualité JPEG, et l'attribuer à plusieurs personnes. Seule la zone cadrée est gardée.
 
 ## Tablette
 
